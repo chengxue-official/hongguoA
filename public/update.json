@@ -1,13 +1,13 @@
 {
-    "versionCode": 182,
-    "versionName": "2.3.3",
-    "apk": "hongguo-2.3.3.apk",
-    "notes": "回退到 2.3.0 的稳定版本（修复 2.3.2 的闪退问题）。",
-    "sha256": "84a05c354082991ff70454c792210c604226da27d271c1e75b0f3b8920c6e1ad",
-    "apk64": "hongguo-2.3.3-arm64.apk",
-    "sha256_64": "2ef57384bb7f894171ed8d7b3680380b0cad61bddd064559f83c036c2fa9d7dd",
-    "mirrors": [
-        "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
-    ],
-    "logApi": "https://www.hongguo.kdns.fr/api/log"
+    "versionCode":  183,
+    "versionName":  "2.3.4",
+    "apk":  "hongguo-2.3.4.apk",
+    "notes":  "紧急修复：2.3.3 取流大面积空包（回滚到 2.3.2 的直连取流链）",
+    "sha256":  "9b9cb9658a19beb8daa260e1c9c6babb2f1d850ae902bdfae468c6f8429e1f67",
+    "apk64":  "hongguo-2.3.4-arm64.apk",
+    "sha256_64":  "6f340970b497ab57feff917d7fda05932e408760171e1e4eb109355b865f06c4",
+    "mirrors":  [
+                    "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
+                ],
+    "logApi":  "https://www.hongguo.kdns.fr/api/log"
 }
