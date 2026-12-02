@@ -1,11 +1,11 @@
 {
-    "versionCode":  183,
-    "versionName":  "2.3.4",
-    "apk":  "hongguo-2.3.4.apk",
-    "notes":  "紧急修复：2.3.3 取流大面积空包（回滚到 2.3.2 的直连取流链）",
-    "sha256":  "9b9cb9658a19beb8daa260e1c9c6babb2f1d850ae902bdfae468c6f8429e1f67",
-    "apk64":  "hongguo-2.3.4-arm64.apk",
-    "sha256_64":  "6f340970b497ab57feff917d7fda05932e408760171e1e4eb109355b865f06c4",
+    "versionCode":  184,
+    "versionName":  "2.3.5",
+    "apk":  "hongguo-2.3.5.apk",
+    "notes":  "2.3.5：取流空包自动换档案自愈；修 2.3.4 起播崩溃",
+    "sha256":  "0b7e27f09804066c064e244726f7d45250c714e9f296a9ada8e1196092874560",
+    "apk64":  "hongguo-2.3.5-arm64.apk",
+    "sha256_64":  "b262da6f2306b55716cc9c0b11de99c042a78cdb3d2f396160607f9891d6f1b0",
     "mirrors":  [
                     "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
                 ],
