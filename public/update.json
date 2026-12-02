@@ -1,11 +1,11 @@
 {
-    "versionCode":  185,
-    "versionName":  "2.3.6",
-    "apk":  "hongguo-2.3.6.apk",
-    "notes":  "2.3.6：电视盒子取流全空时自动跑救援矩阵（多 body/档案/域名组合）",
-    "sha256":  "96308335e0be7d15a6fe5d4e8a82c347370298f2db51bd9683d1e39a00774dc8",
-    "apk64":  "hongguo-2.3.6-arm64.apk",
-    "sha256_64":  "5903f229cf4e0e9469513f87bc4cd49e589296193af1051b77a104106059b8b7",
+    "versionCode":  186,
+    "versionName":  "2.3.7",
+    "apk":  "hongguo-2.3.7.apk",
+    "notes":  "2.3.7：电视盒子取流全空时能真正换身份自愈（修业务码短路）",
+    "sha256":  "16145393fd83292aeb6f8469f9ff8b0f91ba7e9ff7b21b2d33a2d149c17e1919",
+    "apk64":  "hongguo-2.3.7-arm64.apk",
+    "sha256_64":  "137dd7a78b20d506c7bbd030e2b5032a61e419f7add1ac5cf348632ef26dcdd4",
     "mirrors":  [
                     "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
                 ],
