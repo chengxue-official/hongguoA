@@ -1,11 +1,11 @@
 {
-    "versionCode":  189,
-    "versionName":  "2.3.10",
-    "apk":  "hongguo-2.3.10.apk",
-    "notes":  "2.3.10：只切养熟的备用身份 + 启动预热身份池（新身份必空）",
-    "sha256":  "b3a97cebf526efa9ccf05271a2c383e8cfe657c619f74125758bcd9392bb5cb3",
-    "apk64":  "hongguo-2.3.10-arm64.apk",
-    "sha256_64":  "adc5f4d28ec963fe5151d37513f9bb9ada643a2405ec650d286e07ecb5d8097e",
+    "versionCode":  190,
+    "versionName":  "2.3.11",
+    "apk":  "hongguo-2.3.11.apk",
+    "notes":  "修复：部分电视/新注册设备无法播放（取流签名对齐官方 1.4.1.4）",
+    "sha256":  "f796857dfe4e5a0ec3eb33f4eb38ca4c855439c08ec40ef1dc07ee01045f5b19",
+    "apk64":  "hongguo-2.3.11-arm64.apk",
+    "sha256_64":  "cf58e9e69664389661830950aa0e26c45d3d4e9d86006afcfeb1c7e8152a6273",
     "mirrors":  [
                     "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
                 ],
