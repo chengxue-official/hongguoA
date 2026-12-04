@@ -1,11 +1,11 @@
 {
-    "versionCode":  188,
-    "versionName":  "2.3.9",
-    "apk":  "hongguo-2.3.9.apk",
-    "notes":  "2.3.9：停用取流失败后的身份轮换（新身份必空，越换越坏）",
-    "sha256":  "6b9c29ea734c6743f4f7afaf9dadf8819721d8822279d95e2ef78dd20c39868e",
-    "apk64":  "hongguo-2.3.9-arm64.apk",
-    "sha256_64":  "542f2130a6d6007e00fa4e83da2a96ebf3ad5f0cd01a10fea9c3370848566f52",
+    "versionCode":  189,
+    "versionName":  "2.3.10",
+    "apk":  "hongguo-2.3.10.apk",
+    "notes":  "2.3.10：只切养熟的备用身份 + 启动预热身份池（新身份必空）",
+    "sha256":  "b3a97cebf526efa9ccf05271a2c383e8cfe657c619f74125758bcd9392bb5cb3",
+    "apk64":  "hongguo-2.3.10-arm64.apk",
+    "sha256_64":  "adc5f4d28ec963fe5151d37513f9bb9ada643a2405ec650d286e07ecb5d8097e",
     "mirrors":  [
                     "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
                 ],
