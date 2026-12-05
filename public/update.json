@@ -1,11 +1,11 @@
 {
-    "versionCode":  190,
-    "versionName":  "2.3.11",
-    "apk":  "hongguo-2.3.11.apk",
-    "notes":  "修复：部分电视/新注册设备无法播放（取流签名对齐官方 1.4.1.4）",
-    "sha256":  "f796857dfe4e5a0ec3eb33f4eb38ca4c855439c08ec40ef1dc07ee01045f5b19",
-    "apk64":  "hongguo-2.3.11-arm64.apk",
-    "sha256_64":  "cf58e9e69664389661830950aa0e26c45d3d4e9d86006afcfeb1c7e8152a6273",
+    "versionCode":  193,
+    "versionName":  "2.3.14",
+    "apk":  "hongguo-2.3.14.apk",
+    "notes":  "修复：取流空体自愈（metasec 签名栈 + 签名集合对齐 + 响应解压 + klink 配对），App 通道失败后按网页公开流 360p 兜底；详情页桌面 UA 提升可看集数；更新下载支持断点续传",
+    "sha256":  "016b6bf9ff0e12086ee39c2a5a28a46081e1d54b87903e6a749abe43450979d6",
+    "apk64":  "hongguo-2.3.14-arm64.apk",
+    "sha256_64":  "947c545947bf4701f6e8ad7c6a1975335b277eb2f1d114b1d1ac13109e43dfcf",
     "mirrors":  [
                     "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
                 ],
