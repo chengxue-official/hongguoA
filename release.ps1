@@ -350,8 +350,9 @@ foreach ($target in @('32', '64')) {
     Write-Host "构建中（abiTarget=$target）..." -ForegroundColor Cyan
     Push-Location $AppDir
     try {
-        # PS5 下 gradle 的 stderr 警告会触发 NativeCommandError 中断，重定向吞掉
-        & .\gradlew.bat :app:assembleDebug "-PabiTarget=$target" 2>&1 | Out-Null
+        # PS5 下 gradle 的 stderr 警告会触发 NativeCommandError 中断（$ErrorActionPreference='Stop'
+        # 时 native stderr 直接抛），必须走 Invoke-Native 包一层；重定向吞掉不影响退出码判定。
+        Invoke-Native { & .\gradlew.bat :app:assembleDebug "-PabiTarget=$target" } | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "构建失败（abiTarget=$target, exit $LASTEXITCODE）" }
     } finally {
         Pop-Location
@@ -497,16 +498,18 @@ if ($Push) {
         # P0：PS 5.1 下 native 命令非零退出不抛异常，必须逐个查退出码。
         # 之前只查了 git push，git add 只要有一个不存在的 pathspec 就整条静默失效，
         # git commit 无变更也 exit 1，结果「打印已推送、线上还是旧版」。
-        & git add -- $addPaths 2>&1 | Out-Null
+        # 另：$ErrorActionPreference='Stop' 时 git 写到 stderr 的正常提示（"To https://…"）
+        # 也会抛 NativeCommandError，所以一律走 Invoke-Native 包一层。
+        Invoke-Native { & git add -- $addPaths } | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "git add 失败（exit $LASTEXITCODE），待添加路径：$($addPaths -join ', ')" }
-        $staged = (& git diff --cached --name-only) -join "`n"
+        $staged = (Invoke-Native { & git diff --cached --name-only }) -join "`n"
         if (-not $staged) { throw "git add 之后暂存区为空：发布物没有变化，或路径全部不存在" }
-        & git commit -m "release: v$vn ($vc)" 2>&1 | Out-Null
+        Invoke-Native { & git commit -m "release: v$vn ($vc)" } | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "git commit 失败（exit $LASTEXITCODE）" }
-        & git push 2>&1 | Out-Null
+        Invoke-Native { & git push } | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "git push 失败" }
         # 推送后核对远端确实是本次版本，避免「假成功」
-        $headVc = (& git show HEAD:public/update.json | ConvertFrom-Json).versionCode
+        $headVc = ((Invoke-Native { & git show HEAD:public/update.json }) -join "`n" | ConvertFrom-Json).versionCode
         if ([int]$headVc -ne $vc) { throw "推送后 HEAD 里的 update.json versionCode=$headVc，与本次 $vc 不符" }
     } finally {
         Pop-Location
