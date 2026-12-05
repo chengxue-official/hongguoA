@@ -1,11 +1,11 @@
 {
-    "versionCode":  195,
-    "versionName":  "2.3.16",
-    "apk":  "hongguo-2.3.16.apk",
-    "notes":  "修复：补齐 metasec 官方 dex 依赖的 67 个桩类（此前 arm64 包装机后签名栈整链失效）；取流不再在签名前空等 AP 列表 23.5 秒，改为先签先发、真空体才补等重签",
-    "sha256":  "cc7b9b6cb7edd96fbfa61b2e1c90ebb0f0818435de1e4a2d1d2b46e79ca770ab",
-    "apk64":  "hongguo-2.3.16-arm64.apk",
-    "sha256_64":  "aeaf1b71d3d676abddea12e95a0b06102c30dec7bb9be3c01786dd06910e29d3",
+    "versionCode":  196,
+    "versionName":  "2.3.17",
+    "apk":  "hongguo-2.3.17.apk",
+    "notes":  "修复：取流回退判定从「仅空 body」扩展为「空 body 或签名/风控类业务码」，回退时常规头只补齐不覆盖（避免覆盖参与签名的 UA/ticket 导致必然空体），回退日志区分两种起因",
+    "sha256":  "16af0a1af7d866a89ce0847162d038c565592d29a4ccd0bef3049a6888f5d31c",
+    "apk64":  "hongguo-2.3.17-arm64.apk",
+    "sha256_64":  "8775afb3592cf12f19602f37f879786fe6fd60b0774ab3a01c1b7a190c20646e",
     "mirrors":  [
                     "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
                 ],
