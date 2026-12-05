@@ -1,11 +1,11 @@
 {
-    "versionCode":  197,
-    "versionName":  "2.3.18",
-    "apk":  "hongguo-2.3.18.apk",
-    "notes":  "修复：起播等待期间完全没有 loading 指示（progressBox/progressText 两个字段自 ec206b2 起从未赋值，恒为 null，转圈与文案都不显示，用户看到的是纯黑屏）",
-    "sha256":  "4af24af18dc6888c35f2c6dc7a8d297b531c84dd99ba04824610c6d9a4486ff6",
-    "apk64":  "hongguo-2.3.18-arm64.apk",
-    "sha256_64":  "3068d7486d9d8386e71e9fc69f6b40dfd6402f30c94c8923e7ee7fd5e353c546",
+    "versionCode":  198,
+    "versionName":  "2.3.19",
+    "apk":  "hongguo-2.3.19.apk",
+    "notes":  "对齐官方取流口径：业务码非 0 但响应里带有效 videoModel 时不再判失败，按官方方式照常播放",
+    "sha256":  "674a689d6d097003bebc403dc7a5625e0e052cc05759629d3f423d72af27cc1a",
+    "apk64":  "hongguo-2.3.19-arm64.apk",
+    "sha256_64":  "09147c708d613b23d55af194fe83bc8c4366b9b546dfe1b1aab3a5a4605c06c5",
     "mirrors":  [
                     "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
                 ],
