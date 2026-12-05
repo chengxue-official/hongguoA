@@ -1,11 +1,11 @@
 {
-    "versionCode":  194,
-    "versionName":  "2.3.15",
-    "apk":  "hongguo-2.3.15.apk",
-    "notes":  "修复：关掉 debug 变体 debuggable（线上包不再可被调试器附加）；32 位包不再白等 metasec 就绪 25 秒（无 so/dex 直接走自研签名链）；下载候选加入 jsDelivr，4xx 确定性失败立即换源不再重试",
-    "sha256":  "7eea939d4c25741ab979e405f27d4a38319b066e8fdc92511e517a6459439e5c",
-    "apk64":  "hongguo-2.3.15-arm64.apk",
-    "sha256_64":  "ebee69952784a08c4f8d1c0eb696db1811a56e4368acbe2f2655c743e56c7f8e",
+    "versionCode":  195,
+    "versionName":  "2.3.16",
+    "apk":  "hongguo-2.3.16.apk",
+    "notes":  "修复：补齐 metasec 官方 dex 依赖的 67 个桩类（此前 arm64 包装机后签名栈整链失效）；取流不再在签名前空等 AP 列表 23.5 秒，改为先签先发、真空体才补等重签",
+    "sha256":  "cc7b9b6cb7edd96fbfa61b2e1c90ebb0f0818435de1e4a2d1d2b46e79ca770ab",
+    "apk64":  "hongguo-2.3.16-arm64.apk",
+    "sha256_64":  "aeaf1b71d3d676abddea12e95a0b06102c30dec7bb9be3c01786dd06910e29d3",
     "mirrors":  [
                     "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
                 ],
