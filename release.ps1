@@ -55,7 +55,9 @@ param(
     [string]$Keystore = "",
     [string]$KsAlias = "androiddebugkey",
     [string]$KsPass  = "android",
-    [string]$KeyPass = "android"
+    [string]$KeyPass = "android",
+    # -Push 时默认连带同步 Gitee 镜像；不想同步（例如只发 EdgeOne）就显式跳过。
+    [switch]$SkipGitee
 )
 
 $ErrorActionPreference = 'Stop'
@@ -212,6 +214,24 @@ $vc = [int]([regex]::Match($text, 'versionCode\s*=\s*(\d+)').Groups[1].Value)
 $vn = [regex]::Match($text, 'versionName\s*=\s*"([^"]+)"').Groups[1].Value
 if ($vc -le 0 -or -not $vn) { throw "无法从 $gradle 读取版本号" }
 Write-Host "版本: v$vn ($vc)" -ForegroundColor Cyan
+
+# P0：versionCode 必须严格大于线上清单的版本号。
+# UpdateChecker 用「> 本地」判定有更新，版本号没涨就发版 → 线上包换了、SHA 变了，
+# 但已装用户永远收不到更新，属于「发了个寂寞」。
+$aapt2 = Join-Path $bt 'aapt2.exe'
+if (Test-Path -LiteralPath $manifest) {
+    try {
+        $prevVc = [int](Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 | ConvertFrom-Json).versionCode
+        if ($prevVc -ge $vc) {
+            throw "版本号未递增：当前 update.json 是 $prevVc，本次 gradle 是 $vc。请先改 app/build.gradle.kts 的 versionCode/versionName"
+        }
+        Write-Host "版本递增检查: $prevVc -> $vc OK" -ForegroundColor DarkGray
+    } catch [System.Management.Automation.RuntimeException] {
+        throw
+    } catch {
+        Write-Warning "旧 update.json 版本号读取失败，跳过递增检查: $($_.Exception.Message)"
+    }
+}
 if ($isDryRun) { Write-Host "dry-run：产物输出到 $outDir（不动 public\，禁 -Push）" -ForegroundColor Yellow }
 
 if (-not (Test-Path -LiteralPath $outDir)) { New-Item -ItemType Directory -Path $outDir -Force | Out-Null }
@@ -337,6 +357,23 @@ foreach ($target in @('32', '64')) {
         Pop-Location
     }
     if (-not (Test-Path -LiteralPath $apkSrc)) { throw "找不到构建产物: $apkSrc" }
+    # P0：清单里的版本号取自 gradle，但用户装的是 APK 里的 manifest 版本。
+    # 增量构建复用旧 app-debug.apk 时二者会背离（清单 194 / 包内 193），
+    # 用户装完仍提示更新，陷入「更新了还是旧版」死循环。这里按包内实际值校验。
+    if (Test-Path -LiteralPath $aapt2) {
+        $badging = (Invoke-Native { & $aapt2 dump badging $apkSrc }) -join "`n"
+        $apkVc = [regex]::Match($badging, "versionCode='(\d+)'").Groups[1].Value
+        $apkVn = [regex]::Match($badging, "versionName='([^']+)'").Groups[1].Value
+        if ($apkVc -and [int]$apkVc -ne $vc) {
+            throw "包内 versionCode=$apkVc 与 gradle 的 $vc 不一致（增量构建复用了旧产物？先 clean）"
+        }
+        if ($apkVn -and $apkVn -ne $vn) {
+            throw "包内 versionName=$apkVn 与 gradle 的 $vn 不一致"
+        }
+        Write-Host "包内版本校验: v$apkVn ($apkVc) OK" -ForegroundColor DarkGray
+    } else {
+        Write-Warning "找不到 aapt2，跳过包内版本校验"
+    }
     $rawApk = Join-Path $workDir ("raw-$target.apk")
     Copy-Item -LiteralPath $apkSrc -Destination $rawApk -Force
 
@@ -457,12 +494,34 @@ if ($Push) {
     try {
         $addPaths = @("public/$apkName32", "public/$apkName64", "public/update.json")
         foreach ($d in $deletedOld) { $addPaths += "public/$d" }
-        git add -- $addPaths
-        git commit -m "release: v$vn ($vc)"
-        git push
+        # P0：PS 5.1 下 native 命令非零退出不抛异常，必须逐个查退出码。
+        # 之前只查了 git push，git add 只要有一个不存在的 pathspec 就整条静默失效，
+        # git commit 无变更也 exit 1，结果「打印已推送、线上还是旧版」。
+        & git add -- $addPaths 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "git add 失败（exit $LASTEXITCODE），待添加路径：$($addPaths -join ', ')" }
+        $staged = (& git diff --cached --name-only) -join "`n"
+        if (-not $staged) { throw "git add 之后暂存区为空：发布物没有变化，或路径全部不存在" }
+        & git commit -m "release: v$vn ($vc)" 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "git commit 失败（exit $LASTEXITCODE）" }
+        & git push 2>&1 | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "git push 失败" }
+        # 推送后核对远端确实是本次版本，避免「假成功」
+        $headVc = (& git show HEAD:public/update.json | ConvertFrom-Json).versionCode
+        if ([int]$headVc -ne $vc) { throw "推送后 HEAD 里的 update.json versionCode=$headVc，与本次 $vc 不符" }
     } finally {
         Pop-Location
+    }
+    # P0：Gitee 镜像同步必须在流水线内，否则会漏跑（2.3.11 就漏过一次，
+    # 镜像停在 2.3.10，而客户端把 Gitee 排在候选前面 → 先下到错误包再换源）。
+    $syncScript = Join-Path (Split-Path -Parent $releaseDir) 'tools\sync_gitee.ps1'
+    if (-not $SkipGitee) {
+        if (Test-Path -LiteralPath $syncScript) {
+            Write-Host "同步 Gitee 镜像..." -ForegroundColor Cyan
+            & powershell -ExecutionPolicy Bypass -File $syncScript
+            if ($LASTEXITCODE -ne 0) { Write-Warning "Gitee 镜像同步失败（exit $LASTEXITCODE），客户端会回落到 EdgeOne" }
+        } else {
+            Write-Warning "找不到 $syncScript，跳过 Gitee 镜像同步"
+        }
     }
     Write-Host "已推送，等 EdgeOne Pages 自动部署完成即可" -ForegroundColor Green
 } else {
