@@ -1,13 +1,13 @@
 {
-    "versionCode":  199,
-    "versionName":  "2.4.0.0",
-    "apk":  "hongguo-2.4.0.0.apk",
-    "notes":  "2.4.0.0：首播降档修复（720P 先出，单集流量 11MB→3.7MB、prepare 1.7s→0.98s）、首屏快照（二次冷启动 49ms 出画）、取流重试预算收敛（最坏 35.2min→76.5s）、请求抢跑/同档去重/解码器枚举缓存；版本号改四段式",
-    "sha256":  "c0e6fbe894c21906cf0d726b0b527b1d06085dbe13f0c11e98d111078db5e1f3",
-    "apk64":  "hongguo-2.4.0.0-arm64.apk",
-    "sha256_64":  "bf59e9d7a5d9362c39f4bf7053d7ae5e7be123c486914c2a88c942695a445b37",
-    "mirrors":  [
-                    "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
-                ],
-    "logApi":  "https://www.hongguo.kdns.fr/api/log"
+    "versionCode": 200,
+    "versionName": "2.4.1.0",
+    "apk": "hongguo-2.4.1.0.apk",
+    "notes": "2.4.1.0：扫码登录（红果 App 扫码）、我的页、云端观看历史与收藏",
+    "sha256": "7b2a010a0800521b77bb7e835840985492e72d062da8dde2557c531f1689aa9c",
+    "apk64": "hongguo-2.4.1.0-arm64.apk",
+    "sha256_64": "b3bac411b60f389d9db04c2c0e6d65be2efd65252bdda4fe54f7f286294b2b5f",
+    "mirrors": [
+        "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
+    ],
+    "logApi": "https://www.hongguo.kdns.fr/api/log"
 }
