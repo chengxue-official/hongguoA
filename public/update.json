@@ -1,11 +1,11 @@
 {
-    "versionCode": 200,
-    "versionName": "2.4.1.0",
-    "apk": "hongguo-2.4.1.0.apk",
-    "notes": "2.4.1.0：扫码登录（红果 App 扫码）、我的页、云端观看历史与收藏",
-    "sha256": "7b2a010a0800521b77bb7e835840985492e72d062da8dde2557c531f1689aa9c",
-    "apk64": "hongguo-2.4.1.0-arm64.apk",
-    "sha256_64": "b3bac411b60f389d9db04c2c0e6d65be2efd65252bdda4fe54f7f286294b2b5f",
+    "versionCode": 201,
+    "versionName": "2.4.1.1",
+    "apk": "hongguo-2.4.1.1.apk",
+    "notes": "2.4.1.1：修复电视端遥控器聚焦不到登录入口（未登录改为居中大按钮）",
+    "sha256": "7ebb0762bac977adaafb7a6744528dad34277407c04f3ab0ea44429b829cf9cf",
+    "apk64": "hongguo-2.4.1.1-arm64.apk",
+    "sha256_64": "f7f389643bc1e6a8c7a4bc31c95b02eb9bbd47454c01c1d9b1b38dc181f92af8",
     "mirrors": [
         "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
     ],
