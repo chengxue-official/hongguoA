@@ -4,21 +4,21 @@
   做的事：
     1. 从 HougTime/app/build.gradle.kts 读 versionCode / versionName
     2. 调 gradlew assembleDebug 构建 APK 两次（-PabiTarget=32 / =64）
-    3. 【metasec】64 位包在发布前注入 metasec 签名栈（32 位包跳过）：
+    3. 【metasec】32/64 位包在发布前各自注入 metasec 签名栈（各 ABI 的 so）：
        - 把 metasec_ms.bin（官方 classes4.dex）作为 APK 根目录下一个连续编号的
          classesN.dex 写入（InMemoryDexClassLoader 回退是禁用的，必须走根 dex 加载）
-       - 把 libmetasec_ml.so 写入 lib/arm64-v8a/
+       - 把 libmetasec_ml.so 写入对应 ABI 目录（32 位 lib/armeabi-v7a/，64 位 lib/arm64-v8a/）
        - 注入后必须 zipalign -f -p 4，再 apksigner sign（v1/v2/v3 全开）
        - 自检：apksigner verify --verbose 必须 PASS 且 v1/v2/v3 全 true；
-         包内必须看到注入的 classesN.dex 与 lib/arm64-v8a/libmetasec_ml.so；
+         包内必须看到注入的 classesN.dex 与对应 ABI 的 libmetasec_ml.so；
          任一失败立刻中止并打印原因，绝不产出坏包
-       - 32 位包不注入：官方只提供 arm64-v8a 的 so，32 位包保持现状（gradle 签名）
+       - 32 位 so+dex 用 deflate 压缩（STORED 会超 10MB，触发 Gitee raw 403）；64 位保持 STORED 原样
     4. 分别拷到 <OutDir>/hongguo-<versionName>.apk（32 位）与
        <OutDir>/hongguo-<versionName>-arm64.apk（64 位），删掉其它旧包
     5. 按两个【最终签名后】文件计算 SHA-256，生成 update.json（v2 schema）
     6. 可选 -Push：git add/commit/push（EdgeOne Pages 的 Git 集成会自动部署）
 
-  metasec 资产查找顺序（arm64 注入用，找到即用并打印来源）：
+  metasec 资产查找顺序（32/64 位注入用，找到即用并打印来源）：
     1. -MetasecAssetDir 指定目录（直接放 metasec_ms.bin + libmetasec_ml.so，
        或按 src/main 布局 assets\metasec\metasec_ms.bin + jniLibs\arm64-v8a\libmetasec_ml.so）
     2. 主链 $AppDir\app\src\main（App 源码并入 metasec 后自动生效）
@@ -77,7 +77,8 @@ if (-not $env:JAVA_HOME)    { $env:JAVA_HOME    = 'D:\dev\tools\jdk-21' }
 if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = 'D:\dev\tools\android-sdk' }
 $zipalign  = Join-Path $bt 'zipalign.exe'
 $apksigner = Join-Path $bt 'lib\apksigner.jar'
-$msSoEntry = 'lib/arm64-v8a/libmetasec_ml.so'
+$msSoEntry64 = 'lib/arm64-v8a/libmetasec_ml.so'
+$msSoEntry32 = 'lib/armeabi-v7a/libmetasec_ml.so'
 foreach ($t in @($java, $zipalign, $apksigner, $py)) {
     if (-not (Test-Path -LiteralPath $t)) { throw "缺少构建工具: $t" }
 }
@@ -103,20 +104,23 @@ function Get-ApkCertDigest {
 }
 
 # 签名 + 全套自检（verify PASS、v1/v2/v3 全 true、包内必须出现注入的 dex 与 so）
-function Publish-Arm64 {
+# 32/64 位共用：SoEntry 区分 ABI，Deflate 让 32 位包压到 10MB 以内（Gitee raw 限制）。
+function Publish-Metasec {
     param(
         [string]$RawApk,      # gradle 产物（debug 签名，注入会破坏旧签名）
         [string]$SignedOut,   # 最终签名产物路径
         [string]$DexFile,     # metasec_ms.bin（官方 classes4.dex）
-        [string]$SoFile,      # libmetasec_ml.so（官方 arm64-v8a）
-        [string]$PyInject     # 注入脚本路径
+        [string]$SoFile,      # libmetasec_ml.so（官方对应 ABI）
+        [string]$PyInject,    # 注入脚本路径
+        [string]$SoEntry,     # lib/arm64-v8a/... 或 lib/armeabi-v7a/...
+        [switch]$Deflate      # 32 位用 deflate 压 so+dex；64 位保持 STORED 原样
     )
     $injApk   = Join-Path $workDir 'metasec-injected.apk'
     $alignApk = Join-Path $workDir 'metasec-aligned.apk'
 
     # 1) 注入 dex + so，顺带剥掉旧签名（META-INF/MANIFEST.MF、*.SF、*.RSA/DSA/EC）。
     #    重写 zip 会自然丢掉旧 v2/v3 签名块；v1 文件必须显式剥。
-    $injLines = Invoke-Native { & $py $PyInject inject $RawApk $DexFile $SoFile $injApk }
+    $injLines = Invoke-Native { & $py $PyInject inject $RawApk $DexFile $SoFile $injApk $SoEntry $(if ($Deflate) { 'deflate' } else { 'stored' }) }
     Write-Host ($injLines -join "`n")
     if ($LASTEXITCODE -ne 0) { throw "metasec 注入失败（python exit $LASTEXITCODE）`n$($injLines -join "`n")" }
     $injDex = [regex]::Match(($injLines -join "`n"), '^INJECTED_DEX (\S+)').Groups[1].Value
@@ -157,16 +161,16 @@ function Publish-Arm64 {
         }
     }
 
-    # 5) 自检二：包内必须能看到注入的 classesN.dex 与 lib/arm64-v8a/libmetasec_ml.so
-    $listLines = Invoke-Native { & $py $PyInject list $SignedOut $injDex }
+    # 5) 自检二：包内必须能看到注入的 classesN.dex 与对应 ABI 的 libmetasec_ml.so
+    $listLines = Invoke-Native { & $py $PyInject list $SignedOut $injDex $SoEntry }
     Write-Host ($listLines -join "`n")
-    if ($LASTEXITCODE -ne 0) { throw ("自检失败：签名后的 APK 里没找到 {0} 或 {1}`n{2}" -f $injDex, $msSoEntry, ($listLines -join "`n")) }
+    if ($LASTEXITCODE -ne 0) { throw ("自检失败：签名后的 APK 里没找到 {0} 或 {1}`n{2}" -f $injDex, $SoEntry, ($listLines -join "`n")) }
 
     return @{ Dex = $injDex; Cert = (Get-ApkCertDigest $SignedOut) }
 }
 
 # ---------- 0. metasec 资产检查（缺失时给出明确提示，绝不闷头打坏包） ----------
-$msDexFile = ''; $msSoFile = ''; $msSource = ''
+$msDexFile = ''; $msSoFile = ''; $msSoFile32 = ''; $msSource = ''
 $msCandidates = @()
 if ($MetasecAssetDir) {
     $msCandidates += ,@((Resolve-Path $MetasecAssetDir).Path, "(-MetasecAssetDir 指定)")
@@ -177,25 +181,53 @@ if ($MetasecAssetDir) {
 foreach ($c in $msCandidates) {
     $cRoot = $c[0]
     $dexTry  = @((Join-Path $cRoot 'assets\metasec\metasec_ms.bin'), (Join-Path $cRoot 'metasec_ms.bin'))
-    $soTry   = @((Join-Path $cRoot 'jniLibs\arm64-v8a\libmetasec_ml.so'), (Join-Path $cRoot 'libmetasec_ml.so'))
-    $dHit = $dexTry | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    $sHit = $soTry   | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    if ($dHit -and $sHit) { $msDexFile = $dHit; $msSoFile = $sHit; $msSource = $c[1]; break }
+    $soTry64 = @((Join-Path $cRoot 'jniLibs\arm64-v8a\libmetasec_ml.so'), (Join-Path $cRoot 'libmetasec_ml.so'))
+    $soTry32 = @((Join-Path $cRoot 'jniLibs\armeabi-v7a\libmetasec_ml.so'))
+    $dHit = $dexTry  | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    $sHit64 = $soTry64 | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    $sHit32 = $soTry32 | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($dHit -and $sHit64 -and $sHit32) {
+        $msDexFile = $dHit; $msSoFile = $sHit64; $msSoFile32 = $sHit32; $msSource = $c[1]; break
+    }
+    # 兼容旧资产目录：只有 64 位 so 时记下，等循环结束统一报错（缺 32 位 so 必须中止）
+    if ($dHit -and $sHit64 -and -not $msDexFile) {
+        $msDexFile = $dHit; $msSoFile = $sHit64; $msSource = $c[1]
+    }
 }
 if ($msDexFile) {
     $dexBytes = [System.IO.File]::ReadAllBytes($msDexFile)
     if ($dexBytes.Length -lt 8 -or $dexBytes[0] -ne 0x64 -or $dexBytes[1] -ne 0x65 -or $dexBytes[2] -ne 0x78 -or $dexBytes[3] -ne 0x0A) {
         throw "metasec dex 资产不是合法 DEX（magic 应为 'dex\n'）: $msDexFile"
     }
-    $soBytes = [System.IO.File]::ReadAllBytes($msSoFile)
-    if ($soBytes.Length -lt 8 -or $soBytes[0] -ne 0x7F -or $soBytes[1] -ne 0x45 -or $soBytes[2] -ne 0x4C -or $soBytes[3] -ne 0x46) {
-        throw "metasec so 资产不是合法 ELF: $msSoFile"
+    foreach ($soPair in @(@($msSoFile, '64'), @($msSoFile32, '32'))) {
+        $soF = $soPair[0]; $abi = $soPair[1]
+        if (-not $soF -or -not (Test-Path -LiteralPath $soF)) { continue }
+        $soBytes = [System.IO.File]::ReadAllBytes($soF)
+        if ($soBytes.Length -lt 8 -or $soBytes[0] -ne 0x7F -or $soBytes[1] -ne 0x45 -or $soBytes[2] -ne 0x4C -or $soBytes[3] -ne 0x46) {
+            throw "metasec $abi 位 so 资产不是合法 ELF: $soF"
+        }
     }
-    Write-Host ("[metasec] 资产就绪（{0}）: dex={1} ({2}B), so={3} ({4}B)" -f $msSource, (Split-Path -Leaf $msDexFile), (Get-Item -LiteralPath $msDexFile).Length, (Split-Path -Leaf $msSoFile), (Get-Item -LiteralPath $msSoFile).Length) -ForegroundColor Cyan
-} else {
+    Write-Host ("[metasec] 资产就绪（{0}）: dex={1} ({2}B), so64={3} ({4}B), so32={5} ({6}B)" -f $msSource, (Split-Path -Leaf $msDexFile), (Get-Item -LiteralPath $msDexFile).Length, (Split-Path -Leaf $msSoFile), (Get-Item -LiteralPath $msSoFile).Length, (Split-Path -Leaf $msSoFile32), $(if ($msSoFile32 -and (Test-Path -LiteralPath $msSoFile32)) { (Get-Item -LiteralPath $msSoFile32).Length } else { 0 })) -ForegroundColor Cyan
+}
+if (-not $msSoFile32 -or -not (Test-Path -LiteralPath $msSoFile32)) {
     $checked = ($msCandidates | ForEach-Object { "  - $($_[0]) [$($_[1])]" }) -join "`n"
     if ($AllowNoMetasec) {
-        Write-Warning "[metasec] 未找到 metasec 资产，-AllowNoMetasec 已指定：64 位包将不含 metasec（dex+so 都缺）！`n$checked"
+        Write-Warning "[metasec] 未找到 32 位 so（jniLibs\armeabi-v7a\libmetasec_ml.so），-AllowNoMetasec 已指定：32 位包将不含 metasec！`n$checked"
+        $msSoFile32 = ''
+    } else {
+        throw @"
+[metasec] 32 位包需要注入 metasec，但找不到 32 位 so。已检查：
+$checked
+需要把官方 7.4.9.32 的 lib/armeabi-v7a/libmetasec_ml.so（3306768B）放进主链 HougTime/app/src/main/jniLibs/armeabi-v7a/；
+或用 -MetasecAssetDir 指定目录（内含 jniLibs\armeabi-v7a\libmetasec_ml.so）；
+仅紧急发版可加 -AllowNoMetasec 跳过 32 位注入。
+"@
+    }
+}
+if (-not $msDexFile -or -not $msSoFile) {
+    $checked = ($msCandidates | ForEach-Object { "  - $($_[0]) [$($_[1])]" }) -join "`n"
+    if ($AllowNoMetasec) {
+        Write-Warning "[metasec] 未找到 64 位 metasec 资产，-AllowNoMetasec 已指定：64 位包将不含 metasec！`n$checked"
     } else {
         throw @"
 [metasec] 64 位包需要注入 metasec，但找不到资产。已检查：
@@ -240,11 +272,12 @@ New-Item -ItemType Directory -Path $workDir -Force | Out-Null
 Write-Host "中间产物目录: $workDir"
 
 # 注入脚本写到临时目录（不进仓库）
+# 用法：inject <src> <dex> <so> <dst> <so_entry> <stored|deflate>
+#       list  <apk> [expect_dex] [expect_so]
 $pyInject = Join-Path $workDir 'inject_metasec.py'
 $pyCode = @'
 import re, sys, zipfile
 
-SO_ENTRY = "lib/arm64-v8a/libmetasec_ml.so"
 SIG_SUFFIXES = (".sf", ".rsa", ".dsa", ".ec")
 
 def is_old_sig(name):
@@ -261,7 +294,11 @@ def root_dexes(names):
             out[1 if m.group(1) == "" else int(m.group(1))] = n
     return out
 
-def cmd_inject(src, dex_path, so_path, dst):
+def cmd_inject(src, dex_path, so_path, dst, so_entry, compression):
+    ctype = zipfile.ZIP_STORED if compression == "stored" else zipfile.ZIP_DEFLATED
+    if compression == "deflate":
+        import zlib
+        ctype = zipfile.ZIP_DEFLATED
     with zipfile.ZipFile(src) as zi:
         infos = zi.infolist()
         names = [i.filename for i in infos]
@@ -275,14 +312,14 @@ def cmd_inject(src, dex_path, so_path, dst):
         if dex_entry in names:
             sys.exit("[metasec] 目标 dex 名已存在: %s" % dex_entry)
         stripped = []
-        replaced = SO_ENTRY in names
-        with zipfile.ZipFile(dst, "w") as zo:
+        replaced = so_entry in names
+        with zipfile.ZipFile(dst, "w", ctype) as zo:
             for it in infos:
                 n = it.filename
                 if is_old_sig(n):
                     stripped.append(n)
                     continue
-                if n == SO_ENTRY:
+                if n == so_entry:
                     continue
                 ni = zipfile.ZipInfo(n, date_time=it.date_time)
                 ni.compress_type = it.compress_type
@@ -291,21 +328,22 @@ def cmd_inject(src, dex_path, so_path, dst):
             with open(dex_path, "rb") as f:
                 ddata = f.read()
             ni = zipfile.ZipInfo(dex_entry, date_time=(2026, 12, 5, 0, 0, 0))
-            ni.compress_type = zipfile.ZIP_STORED
+            ni.compress_type = ctype
             zo.writestr(ni, ddata)
             with open(so_path, "rb") as f:
                 sdata = f.read()
-            ni = zipfile.ZipInfo(SO_ENTRY, date_time=(2026, 12, 5, 0, 0, 0))
-            ni.compress_type = zipfile.ZIP_STORED
+            ni = zipfile.ZipInfo(so_entry, date_time=(2026, 12, 5, 0, 0, 0))
+            ni.compress_type = ctype
             zo.writestr(ni, sdata)
         print("INJECTED_DEX %s %d" % (dex_entry, len(ddata)))
-        print("INJECTED_SO %s %d" % (SO_ENTRY, len(sdata)))
+        print("INJECTED_SO %s %d" % (so_entry, len(sdata)))
         print("STRIPPED_OLD_SIG %s" % (",".join(stripped) if stripped else "(none)"))
         print("REPLACED_EXISTING_SO %s" % replaced)
 
-def cmd_list(apk, expect_dex):
+def cmd_list(apk, expect_dex, expect_so):
     with zipfile.ZipFile(apk) as z:
-        names = [i.filename for i in z.infolist()]
+        infos = z.infolist()
+    names = [i.filename for i in infos]
     dexes = root_dexes(names)
     seq = ",".join(dexes[k] for k in sorted(dexes))
     libs = [n for n in names if n.startswith("lib/")]
@@ -313,8 +351,10 @@ def cmd_list(apk, expect_dex):
     print("DEX_SEQ %s" % seq)
     print("LIBS %s" % "|".join(libs))
     print("V1SIG %s" % ("|".join(sigs) if sigs else "(none)"))
-    print("METASEC_SO_PRESENT %s" % (SO_ENTRY in names))
-    ok = SO_ENTRY in names
+    print("METASEC_SO_PRESENT %s" % (expect_so in names if expect_so else any("libmetasec_ml.so" in n for n in names)))
+    ok = True
+    if expect_so:
+        ok = ok and (expect_so in names)
     if expect_dex:
         ok = ok and (expect_dex in names)
     sys.exit(0 if ok else 2)
@@ -322,9 +362,9 @@ def cmd_list(apk, expect_dex):
 if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "inject":
-        cmd_inject(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
+        cmd_inject(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[7] if len(sys.argv) > 7 else "stored")
     elif mode == "list":
-        cmd_list(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "")
+        cmd_list(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "", sys.argv[4] if len(sys.argv) > 4 else "")
     else:
         sys.exit("unknown mode: %s" % mode)
 '@
@@ -344,7 +384,7 @@ $apkName32 = "hongguo-$vn.apk"
 $apkName64 = "hongguo-$vn-arm64.apk"
 $apkSrc = Join-Path $AppDir 'app\build\outputs\apk\debug\app-debug.apk'
 $sha32 = ""; $sha64 = ""
-$arm64Info = $null
+$arm64Info = $null; $arm32Info = $null
 foreach ($target in @('32', '64')) {
     $name = if ($target -eq '64') { $apkName64 } else { $apkName32 }
     Write-Host "构建中（abiTarget=$target）..." -ForegroundColor Cyan
@@ -378,20 +418,28 @@ foreach ($target in @('32', '64')) {
     $rawApk = Join-Path $workDir ("raw-$target.apk")
     Copy-Item -LiteralPath $apkSrc -Destination $rawApk -Force
 
-    # ---------- 3. metasec 注入 + 对齐 + 签名（仅 64 位；32 位保持现状） ----------
+    # ---------- 3. metasec 注入 + 对齐 + 签名（32/64 位都注入，各自 ABI 的 so） ----------
     $finalApk = $rawApk
     if ($target -eq '64') {
-        if ($msDexFile) {
-            Write-Host "[metasec] 注入 dex + so（64 位包）..." -ForegroundColor Cyan
-            $signedApk = Join-Path $workDir 'metasec-signed.apk'
-            $arm64Info = Publish-Arm64 -RawApk $rawApk -SignedOut $signedApk -DexFile $msDexFile -SoFile $msSoFile -PyInject $pyInject
+        if ($msDexFile -and $msSoFile) {
+            Write-Host "[metasec] 注入 dex + so（64 位包, STORED）..." -ForegroundColor Cyan
+            $signedApk = Join-Path $workDir 'metasec-signed-64.apk'
+            $arm64Info = Publish-Metasec -RawApk $rawApk -SignedOut $signedApk -DexFile $msDexFile -SoFile $msSoFile -PyInject $pyInject -SoEntry $msSoEntry64
             $finalApk = $signedApk
-            Write-Host "[metasec] 注入完成: dex=$($arm64Info.Dex) so=$msSoEntry, 签名 v1/v2/v3 PASS" -ForegroundColor Green
+            Write-Host "[metasec] 注入完成: dex=$($arm64Info.Dex) so=$msSoEntry64, 签名 v1/v2/v3 PASS" -ForegroundColor Green
         } else {
             Write-Warning "[metasec] 64 位包未注入 metasec（-AllowNoMetasec）"
         }
     } else {
-        Write-Host "[metasec] 32 位包跳过注入：官方只提供 arm64-v8a 的 libmetasec_ml.so，32 位无对应 so，保持现状（gradle 签名）"
+        if ($msDexFile -and $msSoFile32) {
+            Write-Host "[metasec] 注入 dex + so（32 位包, DEFLATE）..." -ForegroundColor Cyan
+            $signedApk = Join-Path $workDir 'metasec-signed-32.apk'
+            $arm32Info = Publish-Metasec -RawApk $rawApk -SignedOut $signedApk -DexFile $msDexFile -SoFile $msSoFile32 -PyInject $pyInject -SoEntry $msSoEntry32 -Deflate
+            $finalApk = $signedApk
+            Write-Host "[metasec] 注入完成: dex=$($arm32Info.Dex) so=$msSoEntry32, 签名 v1/v2/v3 PASS" -ForegroundColor Green
+        } else {
+            Write-Warning "[metasec] 32 位包未注入 metasec（-AllowNoMetasec）"
+        }
     }
 
     # 32 位包也验一次（gradle 签名，读校验，防坏包流出）
