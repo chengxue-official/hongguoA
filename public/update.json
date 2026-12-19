@@ -2,7 +2,7 @@
     "versionCode":  202,
     "versionName":  "2.4.1.2",
     "apk":  "hongguo-2.4.1.2.apk",
-    "notes":  "2.4.1.2锛氬唴缃畼鏂?settings 瀹瑰櫒淇鍙栨祦 200 绌轰綋锛?4 浣嶇湡鏈洪獙璇侀€氳繃",
+    "notes":  "2.4.1.2：内置官方 settings 容器修复取流 200 空体；64 位真机验证通过",
     "sha256":  "d4fda3f9b42e0cfacfeea9c6350f13600703d62f610155689415ebb0a51f2513",
     "apk64":  "hongguo-2.4.1.2-arm64.apk",
     "sha256_64":  "45ea70272e29e982a117a1188eb118002366acd5f85dc9778e23edf6e9c88b66",
