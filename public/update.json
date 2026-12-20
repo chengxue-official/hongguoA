@@ -1,11 +1,11 @@
 {
-    "versionCode":  203,
-    "versionName":  "2.4.1.3",
-    "apk":  "hongguo-2.4.1.3.apk",
+    "versionCode":  204,
+    "versionName":  "2.4.1.4",
+    "apk":  "hongguo-2.4.1.4.apk",
     "notes":  "2.4.1.3：32位包注入metasec签名栈，修复arm32取流200空体；32/64双ABI出流验证通过",
-    "sha256":  "5c8199581ea488e05e78c4b71ffc04bd4b6dcc9501d00e90de545d2ecf16246d",
-    "apk64":  "hongguo-2.4.1.3-arm64.apk",
-    "sha256_64":  "9d6552413368a2c21920dd17512f621100d49529ff88500f37db7dddf3fa241f",
+    "sha256":  "506a5e8971c40ec327642cea15dec0bb67b9e6d9e55b8550a61936c89f06b5d0",
+    "apk64":  "hongguo-2.4.1.4-arm64.apk",
+    "sha256_64":  "05d9578cc6637ff68fb1da9c6f64a8d2fdcf9fbd60a9de25c140529f0cf202a0",
     "mirrors":  [
                     "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
                 ],

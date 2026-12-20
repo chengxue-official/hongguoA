@@ -103,6 +103,39 @@ function Get-ApkCertDigest {
     return ""
 }
 
+# 把 metasec 的 classes4.dex（官方为 dex 039，Android 8+ 格式）降级成 dex 035，
+# 否则 Android 5.1/7.1 的 ART 不认 039，classes4.dex 被跳过 → 运行时找不到 ms.bd.c.k3
+# → dexL=2 → 取流 200 空体。d8 以 --min-api 21 重新输出 035，类与字符串集合不变。
+function Convert-MetasecDexTo035 {
+    param([string]$DexFile, [string]$D8Bat, [string]$JavaHome, [string]$TmpRoot)
+    $bytes = [System.IO.File]::ReadAllBytes($DexFile)
+    $magic = [System.Text.Encoding]::ASCII.GetString($bytes, 0, 7)
+    if ($magic -ne "dex`n035") {
+        if ($magic -ne "dex`n039") { throw "metasec dex 版本不是 035/039，未知格式: $magic" }
+        $work = Join-Path $TmpRoot 'dex035'
+        New-Item -ItemType Directory -Path $work -Force | Out-Null
+        $inFile = Join-Path $work 'in035.dex'
+        $bytes[4] = 0x30; $bytes[5] = 0x33; $bytes[6] = 0x35   # '039' -> '035'
+        [System.IO.File]::WriteAllBytes($inFile, $bytes)
+        $outDir = Join-Path $work 'out'
+        New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+        $prevJava = $env:JAVA_HOME
+        if ($JavaHome) { $env:JAVA_HOME = $JavaHome }
+        try {
+            $d8Lines = Invoke-Native { & $D8Bat --min-api 21 --output $outDir $inFile }
+        } finally { $env:JAVA_HOME = $prevJava }
+        if ($LASTEXITCODE -ne 0) { throw "d8 降级 metasec dex 失败（exit $LASTEXITCODE）`n$($d8Lines -join "`n")" }
+        $outDex = Join-Path $outDir 'classes.dex'
+        if (-not (Test-Path -LiteralPath $outDex)) { throw "d8 未产出 classes.dex: $outDex" }
+        $ob = [System.IO.File]::ReadAllBytes($outDex)
+        $om = [System.Text.Encoding]::ASCII.GetString($ob, 0, 7)
+        if ($om -ne "dex`n035") { throw "d8 输出不是 dex 035: $om" }
+        Write-Host ("[metasec] dex 降级 039 -> 035: {0} ({1}B) -> {2} ({3}B)" -f (Split-Path -Leaf $DexFile), $bytes.Length, $outDex, $ob.Length) -ForegroundColor Cyan
+        return $outDex
+    }
+    return $DexFile
+}
+
 # 签名 + 全套自检（verify PASS、v1/v2/v3 全 true、包内必须出现注入的 dex 与 so）
 # 32/64 位共用：SoEntry 区分 ABI，Deflate 让 32 位包压到 10MB 以内（Gitee raw 限制）。
 function Publish-Metasec {
@@ -270,6 +303,12 @@ if (-not (Test-Path -LiteralPath $outDir)) { New-Item -ItemType Directory -Path 
 $workDir = Join-Path ([System.IO.Path]::GetTempPath()) ("hongguo-release-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 New-Item -ItemType Directory -Path $workDir -Force | Out-Null
 Write-Host "中间产物目录: $workDir"
+
+# metasec dex 降级：官方 classes4.dex 是 dex 039，旧 ART（Android 5.1/7.1）不加载，
+# 注入前统一转成 dex 035（结果与官方其余 dex 一致）。
+if ($msDexFile) {
+    $msDexFile = Convert-MetasecDexTo035 -DexFile $msDexFile -D8Bat (Join-Path $bt 'd8.bat') -JavaHome $env:JAVA_HOME -TmpRoot $workDir
+}
 
 # 注入脚本写到临时目录（不进仓库）
 # 用法：inject <src> <dex> <so> <dst> <so_entry> <stored|deflate>
