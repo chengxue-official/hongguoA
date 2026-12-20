@@ -1,13 +1,13 @@
 {
-    "versionCode": 204,
-    "versionName": "2.4.1.4",
-    "apk": "hongguo-2.4.1.4.apk",
-    "notes": "2.4.1.4：metasec classes4.dex 由 dex 039 降级为 dex 035 后注入（旧 ART 不加载 039 导致 dexL=2、取流 200 空体）；双 ABI 注入验证 classes4.dex=dex035、签名 v1/v2/v3 PASS",
-    "sha256": "506a5e8971c40ec327642cea15dec0bb67b9e6d9e55b8550a61936c89f06b5d0",
-    "apk64": "hongguo-2.4.1.4-arm64.apk",
-    "sha256_64": "05d9578cc6637ff68fb1da9c6f64a8d2fdcf9fbd60a9de25c140529f0cf202a0",
-    "mirrors": [
-        "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
-    ],
-    "logApi": "https://www.hongguo.kdns.fr/api/log"
+    "versionCode":  205,
+    "versionName":  "2.4.1.5",
+    "apk":  "hongguo-2.4.1.5.apk",
+    "notes":  "2.4.1.4：metasec classes4.dex 由 dex 039 降级为 dex 035 后注入（旧 ART 不加载 039 导致 dexL=2、取流 200 空体）；双 ABI 注入验证 classes4.dex=dex035、签名 v1/v2/v3 PASS",
+    "sha256":  "040e0a34e64dbd6462bde912c9c7f07da23d70c56745eea89720eaa527f725d6",
+    "apk64":  "hongguo-2.4.1.5-arm64.apk",
+    "sha256_64":  "65aa54265c775f4b06654a71c43dd879f348fc531f8a36f2dd679a120adf9ce1",
+    "mirrors":  [
+                    "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
+                ],
+    "logApi":  "https://www.hongguo.kdns.fr/api/log"
 }
