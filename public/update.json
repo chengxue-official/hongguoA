@@ -1,11 +1,11 @@
 {
-    "versionCode":  205,
-    "versionName":  "2.4.1.5",
-    "apk":  "hongguo-2.4.1.5.apk",
-    "notes":  "2.4.1.4：metasec classes4.dex 由 dex 039 降级为 dex 035 后注入（旧 ART 不加载 039 导致 dexL=2、取流 200 空体）；双 ABI 注入验证 classes4.dex=dex035、签名 v1/v2/v3 PASS",
-    "sha256":  "040e0a34e64dbd6462bde912c9c7f07da23d70c56745eea89720eaa527f725d6",
-    "apk64":  "hongguo-2.4.1.5-arm64.apk",
-    "sha256_64":  "65aa54265c775f4b06654a71c43dd879f348fc531f8a36f2dd679a120adf9ce1",
+    "versionCode":  206,
+    "versionName":  "2.4.1.6",
+    "apk":  "hongguo-2.4.1.6.apk",
+    "notes":  "弹幕恢复：高质身份池",
+    "sha256":  "906bb0e427ff14a45bec245aa93f4da379f7bc20e5f95a2fcab7b741f605339f",
+    "apk64":  "hongguo-2.4.1.6-arm64.apk",
+    "sha256_64":  "a44cafcbc04e0a6decd5287b762c178fed0b9e9dc44dfe83b05a607466c3f765",
     "mirrors":  [
                     "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
                 ],
