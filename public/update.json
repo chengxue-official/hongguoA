@@ -1,13 +1,13 @@
 {
-    "versionCode":  207,
-    "versionName":  "2.4.1.7",
-    "apk":  "hongguo-2.4.1.7.apk",
-    "notes":  "播放修复：非ASCII机型UA净化+首播metasec就绪+旧身份klink_egdi换新",
-    "sha256":  "8374e4f16f28614c1c1fba6e99d0f599d93affdae6501ca7faf7eabb89b6d4fc",
-    "apk64":  "hongguo-2.4.1.7-arm64.apk",
-    "sha256_64":  "1a0b841ca51aa21d8aebe608c092ac37e7ede6f9556c6bcaba43985c33ca5857",
-    "mirrors":  [
-                    "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
-                ],
-    "logApi":  "https://www.hongguo.kdns.fr/api/log"
+    "versionCode": 208,
+    "versionName": "2.4.1.8",
+    "apk": "hongguo-2.4.1.8.apk",
+    "notes": "2.4.1.8：下载复用不再重复下载、海报网格列数自适应",
+    "sha256": "7087582b875f8e9a089d3083f7c54bc88dfe8791316290e61c9cd42a64d0fa85",
+    "apk64": "hongguo-2.4.1.8-arm64.apk",
+    "sha256_64": "373e8ad5a171e4f4326ed7d3b85e11c68e0d1ccb7a7dacd37a20805355af8a19",
+    "mirrors": [
+        "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
+    ],
+    "logApi": "https://www.hongguo.kdns.fr/api/log"
 }
