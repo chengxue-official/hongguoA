@@ -1,11 +1,11 @@
 {
-    "versionCode": 209,
-    "versionName": "2.4.1.9",
-    "apk": "hongguo-2.4.1.9.apk",
-    "notes": "2.4.1.9：内容回退到 2.4.1.7（修复 2.4.1.8 更新后部分设备无法播放）",
-    "sha256": "af9d3228634827409a6ed82c2a639cec2151b474f3f90beef2bef93ad4cf9a34",
-    "apk64": "hongguo-2.4.1.9-arm64.apk",
-    "sha256_64": "50d3b6160076b30b20ebc49df43d617fe97ab3a0e96b8a73ce57ff11167f13db",
+    "versionCode": 210,
+    "versionName": "2.4.1.10",
+    "apk": "hongguo-2.4.1.10.apk",
+    "notes": "2.4.1.10：补齐 metasec 注入（classes4.dex），修复更新后无法播放",
+    "sha256": "4f7c9f5d1d1d687b1433e93c1d67c3e73d0fa826e4e427be78e714fdee164399",
+    "apk64": "hongguo-2.4.1.10-arm64.apk",
+    "sha256_64": "2af6cd6db69f6faa1f9d6c98eba478e009d352e99d853427163b9ab85767c399",
     "mirrors": [
         "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
     ],
