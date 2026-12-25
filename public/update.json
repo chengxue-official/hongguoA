@@ -1,11 +1,11 @@
 {
-    "versionCode":  211,
-    "versionName":  "2.4.1.10",
-    "apk":  "hongguo-2.4.1.10.apk",
-    "notes":  "2.4.1.10 取流修复：主动触发SwitchManager.c(13)，修复部分设备AP采集不启动导致的空包",
-    "sha256":  "f47fa3a6b37329c0511bf6bc556f9a611ec88c130f4780ad4ab86b36fca45e69",
-    "apk64":  "hongguo-2.4.1.10-arm64.apk",
-    "sha256_64":  "786e4484f2de14faaf2f5d18430a7a339b4eee2c32dcd637c6ac5c7d6cde6a89",
+    "versionCode":  212,
+    "versionName":  "2.1.2.0",
+    "apk":  "hongguo-2.1.2.0.apk",
+    "notes":  "取流修复：主动触发SwitchManager.c(13)，修复部分设备AP采集不启动导致的空包",
+    "sha256":  "7de06f9468e59d87c1faafd3a4ae05b795c4d819b21dcf627d9f2253b833a604",
+    "apk64":  "hongguo-2.1.2.0-arm64.apk",
+    "sha256_64":  "1797cacfe5cb50458e209e452fea32074b8950e392531957cf55b6e48367d139",
     "mirrors":  [
                     "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
                 ],
