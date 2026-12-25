@@ -1,13 +1,13 @@
 {
-    "versionCode": 210,
-    "versionName": "2.4.1.10",
-    "apk": "hongguo-2.4.1.10.apk",
-    "notes": "2.4.1.10：补齐 metasec 注入（classes4.dex），修复更新后无法播放",
-    "sha256": "4f7c9f5d1d1d687b1433e93c1d67c3e73d0fa826e4e427be78e714fdee164399",
-    "apk64": "hongguo-2.4.1.10-arm64.apk",
-    "sha256_64": "2af6cd6db69f6faa1f9d6c98eba478e009d352e99d853427163b9ab85767c399",
-    "mirrors": [
-        "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
-    ],
-    "logApi": "https://www.hongguo.kdns.fr/api/log"
+    "versionCode":  211,
+    "versionName":  "2.4.1.10",
+    "apk":  "hongguo-2.4.1.10.apk",
+    "notes":  "2.4.1.10 取流修复：主动触发SwitchManager.c(13)，修复部分设备AP采集不启动导致的空包",
+    "sha256":  "f47fa3a6b37329c0511bf6bc556f9a611ec88c130f4780ad4ab86b36fca45e69",
+    "apk64":  "hongguo-2.4.1.10-arm64.apk",
+    "sha256_64":  "786e4484f2de14faaf2f5d18430a7a339b4eee2c32dcd637c6ac5c7d6cde6a89",
+    "mirrors":  [
+                    "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
+                ],
+    "logApi":  "https://www.hongguo.kdns.fr/api/log"
 }
