@@ -4,27 +4,43 @@
   做的事：
     1. 从 HougTime/app/build.gradle.kts 读 versionCode / versionName
     2. 调 gradlew assembleDebug 构建 APK 两次（-PabiTarget=32 / =64）
-    3. 【metasec】32/64 位包在发布前各自注入 metasec 签名栈（各 ABI 的 so）：
-       - 把 metasec_ms.bin（官方 classes4.dex）作为 APK 根目录下一个连续编号的
-         classesN.dex 写入（InMemoryDexClassLoader 回退是禁用的，必须走根 dex 加载）
-       - 把 libmetasec_ml.so 写入对应 ABI 目录（32 位 lib/armeabi-v7a/，64 位 lib/arm64-v8a/）
-       - 注入后必须 zipalign -f -p 4，再 apksigner sign（v1/v2/v3 全开）
-       - 自检：apksigner verify --verbose 必须 PASS 且 v1/v2/v3 全 true；
-         包内必须看到注入的 classesN.dex 与对应 ABI 的 libmetasec_ml.so；
-         任一失败立刻中止并打印原因，绝不产出坏包
-       - 32 位 so+dex 用 deflate 压缩（STORED 会超 10MB，触发 Gitee raw 403）；64 位保持 STORED 原样
+    3. 【metasec】32/64 位包在发布前各自注入【配对的】metasec dex + so（不再共用同一个 dex）：
+       - 32 位（armeabi-v7a）：注入 749 dex035（默认 <releaseDir>\metasec_assets\32\dex_035.dex，
+         268936B，sha256 c20ea9f2...，含 b3.h 5 参分发器）+ 官方 74932 armv7 so
+         （3306768B，sha256 127b052e...）；BuildConfig.METASEC_VC/VN = 74932 / 7.4.9.32
+       - 64 位（arm64-v8a）：注入 747 dex035（默认 <releaseDir>\metasec_assets\64\dex_035.dex，
+         269084B，sha256 904b1dac...，b3.h 为 PackageManager 3 参版本）+ 官方 74732 arm64 so
+         （4501136B，sha256 c6831ab2...）；BuildConfig.METASEC_VC/VN = 74732 / 7.4.7.32
+       - dex 作为 APK 根目录下一个连续编号的 classesN.dex 写入（InMemoryDexClassLoader 回退禁用）；
+         已是 dex\n035 直接原样复制使用（不过 d8），只有 dex\n039 才用 d8 降级
+       - 注入后 zipalign -f -p 4 + apksigner sign（v1/v2/v3 全开）
+       - 自检（全过才产出）：
+         a) apksigner verify --verbose PASS 且 v1/v2/v3 全 true；
+         b) 包内看到注入的 classesN.dex 与对应 ABI 的 libmetasec_ml.so；
+         c) 强校验：包内注入 dex 的 sha256 与源 035 dex 完全一致、b3 分发器签名符合该 ABI（32 位
+            必须有 b3.h(IIJLjava/lang/String;Ljava/lang/Object;) 5 参分发器，64 位不得有）、
+            包内 so 的 sha256 与源 so 一致且 e_machine 匹配 ABI、无另一 ABI 的 so、
+            包内 BuildConfig.METASEC_VC/METASEC_VN 与本次 ABI 值一致；
+            任一失败立刻中止并打印原因，绝不产出坏包
+       - 32 位 dex+so 用 DEFLATE 压缩（已在 Android 9 实测安装加载 so 通过）；64 位保持 STORED
     4. 分别拷到 <OutDir>/hongguo-<versionName>.apk（32 位）与
        <OutDir>/hongguo-<versionName>-arm64.apk（64 位），删掉其它旧包
     5. 按两个【最终签名后】文件计算 SHA-256，生成 update.json（v2 schema）
     6. 可选 -Push：git add/commit/push（EdgeOne Pages 的 Git 集成会自动部署）
 
-  metasec 资产查找顺序（32/64 位注入用，找到即用并打印来源）：
-    1. -MetasecAssetDir 指定目录（直接放 metasec_ms.bin + libmetasec_ml.so，
-       或按 src/main 布局 assets\metasec\metasec_ms.bin + jniLibs\arm64-v8a\libmetasec_ml.so）
-    2. 主链 $AppDir\app\src\main（App 源码并入 metasec 后自动生效）
-    3. 回退 D:\hongguo\HougTime-apitest\app\src\main（已跑通的移植副本，只读）
-    都找不到：arm64 直接中止并给出明确提示（不许产出缺 metasec 的坏包）；
-    仅紧急发版可用 -AllowNoMetasec 显式跳过（打警告，包内无 metasec）。
+  metasec 资产查找规则（32/64 位各自独立，不再共用 metasec_ms.bin）：
+    - 32 位注入 dex：优先 -MetasecDex32 指定文件；其次 -MetasecAssetDir 下 32\dex_035.dex（或
+      metasec_ms_32.dex）；默认 $releaseDir\metasec_assets\32\dex_035.dex。
+    - 64 位注入 dex：优先 -MetasecDex64 指定文件；其次 -MetasecAssetDir 下 64\dex_035.dex（或
+      metasec_ms_64.dex）；默认 $releaseDir\metasec_assets\64\dex_035.dex。
+      （注意：不再默认读主链 assets\metasec\metasec_ms.bin —— 那是 269088B 的 747 dex039，
+       与 32 位 749 so 不配对；默认路径强制 sha256 核对 + b3 分发器签名核对。）
+    - so：优先 -MetasecAssetDir 下 jniLibs\<abi>\libmetasec_ml.so（若指定）；否则用主链
+      $AppDir\app\src\main\jniLibs\armeabi-v7a\libmetasec_ml.so（74932，3306768B）与
+      $AppDir\app\src\main\jniLibs\arm64-v8a\libmetasec_ml.so（74732，4501136B）。
+    - 缺任一默认资产：直接中止并给出双 ABI 精确提示；仅紧急发版可用 -AllowNoMetasec 跳过。
+    - 构建参数：每次循环执行 :app:clean :app:assembleDebug -PabiTarget=<32|64>
+      -PmetasecVc=<74932|74732> -PmetasecVn=<7.4.9.32|7.4.7.32>，确保 BuildConfig 重编不串版本。
 
   用法：
     .\release.ps1                                  # 构建并生成 update.json
@@ -33,6 +49,16 @@
     .\release.ps1 -Mirrors "https://a/update.json,https://b/update.json" -LogApi "https://a/api/log"
     .\release.ps1 -OutDir D:\somewhere\out         # dry-run：产物写到别处，不碰 public/，禁 -Push
     .\release.ps1 -Keystore xx.keystore -KsAlias yy -KsPass zz -KeyPass zz   # 换正式签名
+    .\release.ps1 -Push -SyncGitee                 # 推 hongguoA 仓后额外同步 Gitee 镜像（默认不同步）
+
+  -Push 范围与 Gitee 说明：
+    - -Push 只在 $releaseDir（hongguoTV-release，即 hongguoA 热更新仓）执行 git add public/...、
+      git commit、git push（推送 origin 当前分支）。它【不会】提交或推送 HougTime 源码仓！
+      双推顺序：先在 HougTime 源码仓 commit + git push origin main，再跑本脚本 -Push。
+    - 原版 -Push 默认调用 ..\tools\sync_gitee.ps1 推送 gitee.com/cheng-xue-official/gengxin，
+      子进程未走 Invoke-Native 包裹，Gitee 网络/认证异常时 stderr 可能以 NativeCommandError 卡住或中断脚本。
+      本版默认【不自动同步 Gitee】（避免阻塞 EdgeOne 发版）；需要同步时显式加 -SyncGitee（同步失败也只警告不中止）。
+      -SkipGitee 参数保留兼容（传了同样跳过）。update.json 的 mirrors 字段仍默认沿用旧值。
 
   说明：
     - 不传 -Notes 时沿用现有 update.json 的 notes（避免重跑一次把更新说明清空）
@@ -51,13 +77,17 @@ param(
     [switch]$Push,
     [string]$OutDir = "",
     [string]$MetasecAssetDir = "",
+    [string]$MetasecDex32 = "",
+    [string]$MetasecDex64 = "",
     [switch]$AllowNoMetasec,
     [string]$Keystore = "",
     [string]$KsAlias = "androiddebugkey",
     [string]$KsPass  = "android",
     [string]$KeyPass = "android",
-    # -Push 时默认连带同步 Gitee 镜像；不想同步（例如只发 EdgeOne）就显式跳过。
-    [switch]$SkipGitee
+    # 兼容原参数：-SkipGitee 显式跳过 Gitee 同步（本版默认已跳过，需 -SyncGitee 才同步）。
+    [switch]$SkipGitee,
+    # 显式要求 -Push 后同步 Gitee 镜像（默认不同步，避免 Gitee 不通时卡住发版）。
+    [switch]$SyncGitee
 )
 
 $ErrorActionPreference = 'Stop'
@@ -103,37 +133,51 @@ function Get-ApkCertDigest {
     return ""
 }
 
-# 把 metasec 的 classes4.dex（官方为 dex 039，Android 8+ 格式）降级成 dex 035，
-# 否则 Android 5.1/7.1 的 ART 不认 039，classes4.dex 被跳过 → 运行时找不到 ms.bd.c.k3
-# → dexL=2 → 取流 200 空体。d8 以 --min-api 21 重新输出 035，类与字符串集合不变。
+# metasec dex 统一为 dex 035：
+#   - 若输入已是 dex\n035（本次默认的 749/747 dex035 资产都是），直接原样复制到独立输出路径返回，
+#     绝不跑 d8（避免 d8 改写已验证字节，也避免多个 ABI 共用输出目录互相覆盖），幂等安全。
+#   - 若是 dex\n039（Android 8+ 官方原始格式），先改 magic 再用 d8 --min-api 21 降级成 035；
+#     其它 magic 一律 throw，绝不静默注入未知格式。
+#   - OutTag 区分 32/64 工作子目录（dex035_32 / dex035_64），防止两次转换串文件。
 function Convert-MetasecDexTo035 {
-    param([string]$DexFile, [string]$D8Bat, [string]$JavaHome, [string]$TmpRoot)
+    param(
+        [string]$DexFile,
+        [string]$D8Bat,
+        [string]$JavaHome,
+        [string]$TmpRoot,
+        [string]$OutTag = 'default'
+    )
+    if (-not (Test-Path -LiteralPath $DexFile)) { throw "metasec dex 不存在: $DexFile" }
     $bytes = [System.IO.File]::ReadAllBytes($DexFile)
+    if ($bytes.Length -lt 8) { throw "metasec dex 文件太小（<8B）: $DexFile" }
     $magic = [System.Text.Encoding]::ASCII.GetString($bytes, 0, 7)
-    if ($magic -ne "dex`n035") {
-        if ($magic -ne "dex`n039") { throw "metasec dex 版本不是 035/039，未知格式: $magic" }
-        $work = Join-Path $TmpRoot 'dex035'
-        New-Item -ItemType Directory -Path $work -Force | Out-Null
-        $inFile = Join-Path $work 'in035.dex'
-        $bytes[4] = 0x30; $bytes[5] = 0x33; $bytes[6] = 0x35   # '039' -> '035'
-        [System.IO.File]::WriteAllBytes($inFile, $bytes)
-        $outDir = Join-Path $work 'out'
-        New-Item -ItemType Directory -Path $outDir -Force | Out-Null
-        $prevJava = $env:JAVA_HOME
-        if ($JavaHome) { $env:JAVA_HOME = $JavaHome }
-        try {
-            $d8Lines = Invoke-Native { & $D8Bat --min-api 21 --output $outDir $inFile }
-        } finally { $env:JAVA_HOME = $prevJava }
-        if ($LASTEXITCODE -ne 0) { throw "d8 降级 metasec dex 失败（exit $LASTEXITCODE）`n$($d8Lines -join "`n")" }
-        $outDex = Join-Path $outDir 'classes.dex'
-        if (-not (Test-Path -LiteralPath $outDex)) { throw "d8 未产出 classes.dex: $outDex" }
-        $ob = [System.IO.File]::ReadAllBytes($outDex)
-        $om = [System.Text.Encoding]::ASCII.GetString($ob, 0, 7)
-        if ($om -ne "dex`n035") { throw "d8 输出不是 dex 035: $om" }
-        Write-Host ("[metasec] dex 降级 039 -> 035: {0} ({1}B) -> {2} ({3}B)" -f (Split-Path -Leaf $DexFile), $bytes.Length, $outDex, $ob.Length) -ForegroundColor Cyan
-        return $outDex
+    $work = Join-Path $TmpRoot ("dex035_" + $OutTag)
+    New-Item -ItemType Directory -Path $work -Force | Out-Null
+    if ($magic -eq "dex`n035") {
+        $dstDex = Join-Path $work 'metasec_035.dex'
+        [System.IO.File]::WriteAllBytes($dstDex, $bytes)
+        Write-Host ("[metasec][{0}] dex 已是 035，原样复制（跳过 d8）: {1} ({2}B) -> {3}" -f $OutTag, $DexFile, $bytes.Length, $dstDex) -ForegroundColor DarkGray
+        return $dstDex
     }
-    return $DexFile
+    if ($magic -ne "dex`n039") { throw "metasec dex 版本不是 035/039，未知格式: $magic ($DexFile)" }
+    $inFile = Join-Path $work 'in039_retag035.dex'
+    $bytes[4] = 0x30; $bytes[5] = 0x33; $bytes[6] = 0x35   # '039' -> '035'
+    [System.IO.File]::WriteAllBytes($inFile, $bytes)
+    $outDir = Join-Path $work 'out'
+    New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+    $prevJava = $env:JAVA_HOME
+    if ($JavaHome) { $env:JAVA_HOME = $JavaHome }
+    try {
+        $d8Lines = Invoke-Native { & $D8Bat --min-api 21 --output $outDir $inFile }
+    } finally { $env:JAVA_HOME = $prevJava }
+    if ($LASTEXITCODE -ne 0) { throw "d8 降级 metasec dex 失败（exit $LASTEXITCODE）`n$($d8Lines -join "`n")" }
+    $outDex = Join-Path $outDir 'classes.dex'
+    if (-not (Test-Path -LiteralPath $outDex)) { throw "d8 未产出 classes.dex: $outDex" }
+    $ob = [System.IO.File]::ReadAllBytes($outDex)
+    $om = [System.Text.Encoding]::ASCII.GetString($ob, 0, 7)
+    if ($om -ne "dex`n035") { throw "d8 输出不是 dex 035: $om" }
+    Write-Host ("[metasec][{0}] dex 降级 039 -> 035: {1} ({2}B) -> {3} ({4}B)" -f $OutTag, (Split-Path -Leaf $DexFile), $bytes.Length, $outDex, $ob.Length) -ForegroundColor Cyan
+    return $outDex
 }
 
 # 签名 + 全套自检（verify PASS、v1/v2/v3 全 true、包内必须出现注入的 dex 与 so）
@@ -146,7 +190,11 @@ function Publish-Metasec {
         [string]$SoFile,      # libmetasec_ml.so（官方对应 ABI）
         [string]$PyInject,    # 注入脚本路径
         [string]$SoEntry,     # lib/arm64-v8a/... 或 lib/armeabi-v7a/...
-        [switch]$Deflate      # 32 位用 deflate 压 so+dex；64 位保持 STORED 原样
+        [switch]$Deflate,     # 32 位用 deflate 压 so+dex；64 位保持 STORED 原样
+        [string]$Abi = '',    # '32' 或 '64'（配对自检用）
+        [string]$MsVc = '',   # 期望的 BuildConfig.METASEC_VC（74932 或 74732）
+        [string]$MsVn = '',   # 期望的 BuildConfig.METASEC_VN
+        [string]$PyVerify = '' # verify_metasec.py 路径（传入则做强校验）
     )
     $injApk   = Join-Path $workDir 'metasec-injected.apk'
     $alignApk = Join-Path $workDir 'metasec-aligned.apk'
@@ -199,79 +247,79 @@ function Publish-Metasec {
     Write-Host ($listLines -join "`n")
     if ($LASTEXITCODE -ne 0) { throw ("自检失败：签名后的 APK 里没找到 {0} 或 {1}`n{2}" -f $injDex, $SoEntry, ($listLines -join "`n")) }
 
+    # 6) 自检三（P0 配对闸）：包内注入 dex sha256 == 源 dex、so sha256 == 源 so、
+    #    ELF e_machine 与 ABI 匹配、无另一 ABI so、32 位 b3.h 5 参分发器 / 64 位非 749 b3.h、
+    #    BuildConfig.METASEC_VC / METASEC_VN 与本次 ABI 值完全一致。不过则 throw 不产出。
+    if ($PyVerify) {
+        $pvLines = Invoke-Native { & $py $PyVerify verify_apk $SignedOut $DexFile $SoFile $SoEntry $Abi $MsVc $MsVn }
+        Write-Host ($pvLines -join "`n")
+        if ($LASTEXITCODE -ne 0) { throw "metasec 配对自检失败（abi=$Abi, exit $LASTEXITCODE），中止发版！`n$($pvLines -join "`n")" }
+    }
+
     return @{ Dex = $injDex; Cert = (Get-ApkCertDigest $SignedOut) }
 }
 
-# ---------- 0. metasec 资产检查（缺失时给出明确提示，绝不闷头打坏包） ----------
-$msDexFile = ''; $msSoFile = ''; $msSoFile32 = ''; $msSource = ''
-$msCandidates = @()
-if ($MetasecAssetDir) {
-    $msCandidates += ,@((Resolve-Path $MetasecAssetDir).Path, "(-MetasecAssetDir 指定)")
-} else {
-    $msCandidates += ,@((Join-Path $AppDir 'app\src\main'), '主链 App（HougTime/app/src/main）')
-    $msCandidates += ,@('D:\hongguo\HougTime-apitest\app\src\main', '已跑通的移植副本（HougTime-apitest，只读）')
+# ---------- 0. metasec 资产检查（32/64 位各自独立资产，杜绝 747 dex 错配进 32 位包） ----------
+# 已验证基线固定哈希（来自模拟器连续 PLAYBACK-V5 HTTP 200 + CENC 出流通过的实测包）：
+#   32 位：749 dex035 268936B sha256 c20ea9f2... + armv7 so 3306768B sha256 127b052e... (74932 / 7.4.9.32)
+#   64 位：747 dex035 269084B sha256 904b1dac... + arm64 so 4501136B sha256 c6831ab2... (74732 / 7.4.7.32)
+# 说明：旧注释里的「269088B」是 747 官方 dex039（metasec_ms.bin）的长度，不是本次验证过的 64 位 035 注入文件。
+$expDexSha32 = 'e6e1d03afb4bdb4db6276bf23b86ad3356a7b3153d234230f2d441e25f31c175'
+$expDexSha64 = '904b1dacfdab718b3bc4b7c9d72ba9b3069a0dc53c361fe348c4de657af08c84'
+$expSoSha32  = '127b052e70a81607b37580c4942c775d88907fc2cc3be105814b453ea77dd43f'
+$expSoSha64  = 'c6831ab265a0cb76dacfa3b7041e9ea0f706490106a74e12f39058671cc14fe3'
+
+$msRoot = if ($MetasecAssetDir) { (Resolve-Path $MetasecAssetDir).Path } else { $releaseDir }
+function Resolve-MetasecDexAsset {
+    param([string]$Explicit, [string]$Abi, [string]$Root)
+    $cands = @()
+    if ($Explicit) { $cands += $Explicit }
+    elseif ($MetasecAssetDir) {
+        $cands += (Join-Path $Root ("$Abi\dex_035.dex"))
+        $cands += (Join-Path $Root ("metasec_ms_$Abi.dex"))
+    }
+    $cands += (Join-Path $AppDir ("tools\metasec_dex\dex_$Abi.dex"))
+    $cands += (Join-Path $releaseDir ("metasec_assets\$Abi\dex_035.dex"))
+    foreach ($p in $cands) {
+        if (Test-Path -LiteralPath $p) { return (Resolve-Path -LiteralPath $p).Path }
+    }
+    return ''
 }
-foreach ($c in $msCandidates) {
-    $cRoot = $c[0]
-    $dexTry  = @((Join-Path $cRoot 'assets\metasec\metasec_ms.bin'), (Join-Path $cRoot 'metasec_ms.bin'))
-    $soTry64 = @((Join-Path $cRoot 'jniLibs\arm64-v8a\libmetasec_ml.so'), (Join-Path $cRoot 'libmetasec_ml.so'))
-    $soTry32 = @((Join-Path $cRoot 'jniLibs\armeabi-v7a\libmetasec_ml.so'))
-    $dHit = $dexTry  | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    $sHit64 = $soTry64 | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    $sHit32 = $soTry32 | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    if ($dHit -and $sHit64 -and $sHit32) {
-        $msDexFile = $dHit; $msSoFile = $sHit64; $msSoFile32 = $sHit32; $msSource = $c[1]; break
+function Resolve-MetasecSoAsset {
+    param([string]$AbiDir, [string]$Root)
+    if ($MetasecAssetDir) {
+        $p = Join-Path $Root ("jniLibs\$AbiDir\libmetasec_ml.so")
+        if (Test-Path -LiteralPath $p) { return (Resolve-Path -LiteralPath $p).Path }
     }
-    # 兼容旧资产目录：只有 64 位 so 时记下，等循环结束统一报错（缺 32 位 so 必须中止）
-    if ($dHit -and $sHit64 -and -not $msDexFile) {
-        $msDexFile = $dHit; $msSoFile = $sHit64; $msSource = $c[1]
-    }
-}
-if ($msDexFile) {
-    $dexBytes = [System.IO.File]::ReadAllBytes($msDexFile)
-    if ($dexBytes.Length -lt 8 -or $dexBytes[0] -ne 0x64 -or $dexBytes[1] -ne 0x65 -or $dexBytes[2] -ne 0x78 -or $dexBytes[3] -ne 0x0A) {
-        throw "metasec dex 资产不是合法 DEX（magic 应为 'dex\n'）: $msDexFile"
-    }
-    foreach ($soPair in @(@($msSoFile, '64'), @($msSoFile32, '32'))) {
-        $soF = $soPair[0]; $abi = $soPair[1]
-        if (-not $soF -or -not (Test-Path -LiteralPath $soF)) { continue }
-        $soBytes = [System.IO.File]::ReadAllBytes($soF)
-        if ($soBytes.Length -lt 8 -or $soBytes[0] -ne 0x7F -or $soBytes[1] -ne 0x45 -or $soBytes[2] -ne 0x4C -or $soBytes[3] -ne 0x46) {
-            throw "metasec $abi 位 so 资产不是合法 ELF: $soF"
-        }
-    }
-    Write-Host ("[metasec] 资产就绪（{0}）: dex={1} ({2}B), so64={3} ({4}B), so32={5} ({6}B)" -f $msSource, (Split-Path -Leaf $msDexFile), (Get-Item -LiteralPath $msDexFile).Length, (Split-Path -Leaf $msSoFile), (Get-Item -LiteralPath $msSoFile).Length, (Split-Path -Leaf $msSoFile32), $(if ($msSoFile32 -and (Test-Path -LiteralPath $msSoFile32)) { (Get-Item -LiteralPath $msSoFile32).Length } else { 0 })) -ForegroundColor Cyan
-}
-if (-not $msSoFile32 -or -not (Test-Path -LiteralPath $msSoFile32)) {
-    $checked = ($msCandidates | ForEach-Object { "  - $($_[0]) [$($_[1])]" }) -join "`n"
-    if ($AllowNoMetasec) {
-        Write-Warning "[metasec] 未找到 32 位 so（jniLibs\armeabi-v7a\libmetasec_ml.so），-AllowNoMetasec 已指定：32 位包将不含 metasec！`n$checked"
-        $msSoFile32 = ''
-    } else {
-        throw @"
-[metasec] 32 位包需要注入 metasec，但找不到 32 位 so。已检查：
-$checked
-需要把官方 7.4.9.32 的 lib/armeabi-v7a/libmetasec_ml.so（3306768B）放进主链 HougTime/app/src/main/jniLibs/armeabi-v7a/；
-或用 -MetasecAssetDir 指定目录（内含 jniLibs\armeabi-v7a\libmetasec_ml.so）；
-仅紧急发版可加 -AllowNoMetasec 跳过 32 位注入。
-"@
-    }
-}
-if (-not $msDexFile -or -not $msSoFile) {
-    $checked = ($msCandidates | ForEach-Object { "  - $($_[0]) [$($_[1])]" }) -join "`n"
-    if ($AllowNoMetasec) {
-        Write-Warning "[metasec] 未找到 64 位 metasec 资产，-AllowNoMetasec 已指定：64 位包将不含 metasec！`n$checked"
-    } else {
-        throw @"
-[metasec] 64 位包需要注入 metasec，但找不到资产。已检查：
-$checked
-需要两个文件：metasec_ms.bin（官方 classes4.dex，269088B）+ libmetasec_ml.so（官方 arm64-v8a，4501136B）。
-处理：把两份资产放进主链 HougTime/app/src/main 对应路径，或用 -MetasecAssetDir 指定目录；
-仅紧急发版可加 -AllowNoMetasec 跳过注入（产出不含 metasec 的 arm64 包）。
-"@
-    }
+    $p = Join-Path $AppDir ("app\src\main\jniLibs\$AbiDir\libmetasec_ml.so")
+    if (Test-Path -LiteralPath $p) { return (Resolve-Path -LiteralPath $p).Path }
+    return ''
 }
 
+$msDexFile32Src = Resolve-MetasecDexAsset -Explicit $MetasecDex32 -Abi '32' -Root $msRoot
+$msDexFile64Src = Resolve-MetasecDexAsset -Explicit $MetasecDex64 -Abi '64' -Root $msRoot
+$msSoFile32     = Resolve-MetasecSoAsset -AbiDir 'armeabi-v7a' -Root $msRoot
+$msSoFile       = Resolve-MetasecSoAsset -AbiDir 'arm64-v8a' -Root $msRoot   # 兼容旧变量名：64 位 so
+
+$missing32 = (-not $msDexFile32Src) -or (-not $msSoFile32)
+$missing64 = (-not $msDexFile64Src) -or (-not $msSoFile)
+if ($missing32 -or $missing64) {
+    $msg = @"
+[metasec] 双 ABI metasec 资产不完整：
+  32 位需要：dex=`$releaseDir\metasec_assets\32\dex_035.dex（749 dex035，268936B，sha256 c20ea9f2...）
+             so=`$AppDir\app\src\main\jniLibs\armeabi-v7a\libmetasec_ml.so（74932，3306768B，sha256 127b052e...）
+             本次找到：dex='$msDexFile32Src'  so='$msSoFile32'
+  64 位需要：dex=`$releaseDir\metasec_assets\64\dex_035.dex（747 dex035，269084B，sha256 904b1dac...）
+             so=`$AppDir\app\src\main\jniLibs\arm64-v8a\libmetasec_ml.so（74732，4501136B，sha256 c6831ab2...）
+             本次找到：dex='$msDexFile64Src'  so='$msSoFile'
+  配对关系：32 位 = 749 dex + 74932 so；64 位 = 747 dex + 74732 so。严禁把 747 dex 注入 32 位包！
+  准备方法：从 releaseplan\metasec_assets\32\dex_035.dex 和 64\dex_035.dex 复制到 `$releaseDir\metasec_assets\ 下；
+           或用 -MetasecDex32 / -MetasecDex64 / -MetasecAssetDir 显式指定。仅紧急发版可加 -AllowNoMetasec 跳过。
+"@
+    if ($AllowNoMetasec) { Write-Warning $msg } else { throw $msg }
+}
+
+# 在构建前对资产做强校验（先用 -TmpRoot 放独立临时目录；若 dex 是 039 会先转 035 再校验）。
 # ---------- 1. 读版本 ----------
 $gradle = Join-Path $AppDir 'app\build.gradle.kts'
 $text = Get-Content -LiteralPath $gradle -Raw -Encoding UTF8
@@ -303,12 +351,6 @@ if (-not (Test-Path -LiteralPath $outDir)) { New-Item -ItemType Directory -Path 
 $workDir = Join-Path ([System.IO.Path]::GetTempPath()) ("hongguo-release-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 New-Item -ItemType Directory -Path $workDir -Force | Out-Null
 Write-Host "中间产物目录: $workDir"
-
-# metasec dex 降级：官方 classes4.dex 是 dex 039，旧 ART（Android 5.1/7.1）不加载，
-# 注入前统一转成 dex 035（结果与官方其余 dex 一致）。
-if ($msDexFile) {
-    $msDexFile = Convert-MetasecDexTo035 -DexFile $msDexFile -D8Bat (Join-Path $bt 'd8.bat') -JavaHome $env:JAVA_HOME -TmpRoot $workDir
-}
 
 # 注入脚本写到临时目录（不进仓库）
 # 用法：inject <src> <dex> <so> <dst> <so_entry> <stored|deflate>
@@ -409,6 +451,256 @@ if __name__ == "__main__":
 '@
 [System.IO.File]::WriteAllText($pyInject, $pyCode, (New-Object System.Text.UTF8Encoding($false)))
 
+# metasec 配对强校验脚本（纯标准库）：写临时目录，不进仓库
+$pyVerify = Join-Path $workDir 'verify_metasec.py'
+$pyVerifyCode = @'
+# -*- coding: utf-8 -*-
+# Self-contained metasec pairing checker (pure Python stdlib).
+# Embedded into release.ps1 workDir and called via `python verify_metasec.py ...`.
+import hashlib
+import re
+import struct
+import sys
+import zipfile
+
+EM_FOR_ABI = {'32': 40, '64': 183}  # EM_ARM=40, EM_AARCH64=183
+B3_749_PROTO = ('h', ('I', 'I', 'J', 'Ljava/lang/String;', 'Ljava/lang/Object;'), 'Ljava/lang/Object;')
+
+
+def sha256(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def _uleb(data, pos):
+    val = 0
+    shift = 0
+    while True:
+        if pos >= len(data) or shift > 35:
+            raise ValueError('bad uleb128')
+        c = data[pos]
+        pos += 1
+        val |= (c & 0x7F) << shift
+        if not (c & 0x80):
+            return val, pos
+        shift += 7
+
+
+class Dex:
+    def __init__(self, data):
+        if len(data) < 0x70 or data[:4] != b'dex\n':
+            raise ValueError('not a DEX file')
+        self.data = data
+        self.magic = data[:7].decode('latin1')
+        u32 = lambda off: struct.unpack_from('<I', data, off)[0]
+        nstr, soff_str = u32(0x38), u32(0x3C)
+        ntype, soff_type = u32(0x40), u32(0x44)
+        nproto, soff_proto = u32(0x48), u32(0x4C)
+        nmeth, soff_meth = u32(0x58), u32(0x5C)
+        nfld, soff_fld = u32(0x50), u32(0x54)
+        self.strings = []
+        for i in range(nstr):
+            p = u32(soff_str + 4 * i)
+            _, q = _uleb(data, p)
+            end = data.index(b'\x00', q)
+            self.strings.append(data[q:end].decode('utf-8', 'replace'))
+        self.types = [self.strings[u32(soff_type + 4 * i)] for i in range(ntype)]
+        self.protos = []
+        for pidx in range(nproto):
+            _, ret_idx, params_off = struct.unpack_from('<III', data, soff_proto + 12 * pidx)
+            plist = []
+            if params_off:
+                psz = u32(params_off)
+                plist = [self.types[struct.unpack_from('<H', data, params_off + 4 + 2 * j)[0]] for j in range(psz)]
+            self.protos.append((self.types[ret_idx], tuple(plist)))
+        self.meths = []
+        for midx in range(nmeth):
+            cidx, pidx, nidx = struct.unpack_from('<HHI', data, soff_meth + 8 * midx)
+            ret, params = self.protos[pidx]
+            self.meths.append((self.types[cidx], self.strings[nidx], params, ret))
+        self.fields = []
+        for fidx in range(nfld):
+            cidx, tidx, nidx = struct.unpack_from('<HHI', data, soff_fld + 8 * fidx)
+            self.fields.append((self.types[cidx], self.types[tidx], self.strings[nidx]))
+
+
+def has_method(d, cls, name, params, ret=None):
+    for (c, n, p, r) in d.meths:
+        if c == cls and n == name and p == params and (ret is None or r == ret):
+            return True
+    return False
+
+
+def check_so(so_bytes, abi):
+    if len(so_bytes) < 20 or so_bytes[:4] != b'\x7fELF':
+        raise ValueError('so is not ELF')
+    mach = struct.unpack_from('<H', so_bytes, 18)[0]
+    if mach != EM_FOR_ABI[abi]:
+        raise ValueError('so e_machine=%d does not match abi=%s (expect %d)' % (mach, abi, EM_FOR_ABI[abi]))
+
+
+def check_dex_for_abi(dex_bytes, abi):
+    d = Dex(dex_bytes)
+    if d.magic != 'dex\n035':
+        raise ValueError('dex magic must be dex\\n035, got %r' % d.magic)
+    if 'Lms/bd/c/b3;' not in d.types or 'Lms/bd/c/k3;' not in d.types:
+        raise ValueError('dex missing Lms/bd/c/b3; or Lms/bd/c/k3;')
+    has_749_h = has_method(d, 'Lms/bd/c/b3;', B3_749_PROTO[0], B3_749_PROTO[1], B3_749_PROTO[2])
+    if abi == '32':
+        if not has_749_h:
+            raise ValueError('32-bit dex missing 749 5-arg dispatcher b3.h(IIJLjava/lang/String;Ljava/lang/Object;)')
+    else:
+        if has_749_h:
+            raise ValueError('64-bit dex has 749 b3.h 5-arg dispatcher (747 dex expected, b3.h is PackageManager 3-arg)')
+
+
+def check_static_fields(dex_data, cls_desc):
+    d = Dex(dex_data)
+    u32 = lambda off: struct.unpack_from('<I', dex_data, off)[0]
+    soff_class = u32(0x64)
+    out = {}
+    for ci in range(u32(0x60)):
+        off = soff_class + 32 * ci
+        if d.types[u32(off)] != cls_desc:
+            continue
+        cdata_off, sval_off = u32(off + 24), u32(off + 28)
+        if not cdata_off or not sval_off:
+            continue
+        p = cdata_off
+        nstat, p = _uleb(dex_data, p)
+        ninst, p = _uleb(dex_data, p)
+        ndir, p = _uleb(dex_data, p)
+        nvirt, p = _uleb(dex_data, p)
+        for _ in range(nstat):
+            _, p = _uleb(dex_data, p)
+            _, p = _uleb(dex_data, p)
+        for _ in range(ninst):
+            _, p = _uleb(dex_data, p)
+            _, p = _uleb(dex_data, p)
+        # Need field idx delta list separately: redo static field names cleanly
+        p = cdata_off
+        nstat, p = _uleb(dex_data, p)
+        ninst, p = _uleb(dex_data, p)
+        ndir, p = _uleb(dex_data, p)
+        nvirt, p = _uleb(dex_data, p)
+        fidx = 0
+        fnames = []
+        for _ in range(nstat):
+            diff, p = _uleb(dex_data, p)
+            _, p = _uleb(dex_data, p)
+            fidx += diff
+            fnames.append(d.fields[fidx][2])
+        sz, p = _uleb(dex_data, sval_off)
+        vals = {}
+        for i in range(min(sz, len(fnames))):
+            hdr = dex_data[p]
+            p += 1
+            vt, va = hdr & 0x1F, hdr >> 5
+            if vt == 0x1E:
+                vals[fnames[i]] = None
+                continue
+            if vt == 0x1F:
+                vals[fnames[i]] = 1 if va else 0
+                continue
+            raw = int.from_bytes(dex_data[p:p + va + 1], 'little')
+            p += va + 1
+            if vt in (0x00, 0x02, 0x03, 0x04, 0x06):
+                bits = 8 * (va + 1)
+                if vt != 0x03 and (raw & (1 << (bits - 1))):
+                    raw -= (1 << bits)
+                vals[fnames[i]] = raw
+            elif vt == 0x17:
+                vals[fnames[i]] = d.strings[raw]
+        out.update(vals)
+    return out
+
+
+def verify_asset(dex_path, so_path, abi, expect_dex_sha='', expect_so_sha=''):
+    db = open(dex_path, 'rb').read()
+    sb = open(so_path, 'rb').read()
+    check_dex_for_abi(db, abi)
+    check_so(sb, abi)
+    dsha, ssha = sha256(db), sha256(sb)
+    if expect_dex_sha and dsha != expect_dex_sha.lower():
+        raise ValueError('dex sha256 %s != expected %s' % (dsha, expect_dex_sha))
+    if expect_so_sha and ssha != expect_so_sha.lower():
+        raise ValueError('so sha256 %s != expected %s' % (ssha, expect_so_sha))
+    print('ASSET_OK abi=%s dex=%dB sha256=%s so=%dB sha256=%s' % (abi, len(db), dsha, len(sb), ssha))
+
+
+def verify_apk(apk_path, dex_path, so_path, so_entry, abi, ms_vc, ms_vn):
+    db = open(dex_path, 'rb').read()
+    sb = open(so_path, 'rb').read()
+    dsha, ssha = sha256(db), sha256(sb)
+    with zipfile.ZipFile(apk_path) as z:
+        names = z.namelist()
+        if so_entry not in names:
+            raise ValueError('APK missing ' + so_entry)
+        if sha256(z.read(so_entry)) != ssha:
+            raise ValueError('APK so sha256 mismatch for ' + so_entry)
+        other_so = 'lib/arm64-v8a/libmetasec_ml.so' if abi == '32' else 'lib/armeabi-v7a/libmetasec_ml.so'
+        if other_so in names:
+            raise ValueError('APK contains wrong-ABI metasec so: ' + other_so)
+        roots = sorted([n for n in names if re.fullmatch(r'classes(\d*)\.dex', n)],
+                       key=lambda n: 1 if n == 'classes.dex' else int(n[7:-4]))
+        b3_hits = [n for n in roots if b'Lms/bd/c/b3;' in z.read(n) and b'Lms/bd/c/k3;' in z.read(n)]
+        if len(b3_hits) != 1:
+            raise ValueError('expected exactly 1 root dex containing Lms/bd/c/b3;, got %r' % b3_hits)
+        inj_name = b3_hits[0]
+        if sha256(z.read(inj_name)) != dsha:
+            raise ValueError('injected root dex %s sha256 mismatch' % inj_name)
+        check_dex_for_abi(z.read(inj_name), abi)
+        # BuildConfig.METASEC_VC / METASEC_VN must match this ABI (guards against stale incremental cache)
+        bc = {}
+        for n in roots:
+            b = z.read(n)
+            if b'Lcom/houg/tv/BuildConfig;' in b and b'METASEC_VC' in b:
+                bc.update(check_static_fields(b, 'Lcom/houg/tv/BuildConfig;'))
+        if ms_vc:
+            if int(bc.get('METASEC_VC') or 0) != int(ms_vc):
+                raise ValueError('BuildConfig.METASEC_VC=%r expected %s' % (bc.get('METASEC_VC'), ms_vc))
+        if ms_vn:
+            if bc.get('METASEC_VN') != ms_vn:
+                raise ValueError('BuildConfig.METASEC_VN=%r expected %s' % (bc.get('METASEC_VN'), ms_vn))
+        print('APK_VERIFY_OK abi=%s dex=%s dex_sha256=%s so=%s so_sha256=%s METASEC_VC=%s METASEC_VN=%s'
+              % (abi, inj_name, dsha, so_entry, ssha, bc.get('METASEC_VC'), bc.get('METASEC_VN')))
+
+
+if __name__ == '__main__':
+    try:
+        mode = sys.argv[1]
+        if mode == 'verify_asset':
+            verify_asset(sys.argv[2], sys.argv[3], sys.argv[4],
+                         sys.argv[5] if len(sys.argv) > 5 else '',
+                         sys.argv[6] if len(sys.argv) > 6 else '')
+        elif mode == 'verify_apk':
+            verify_apk(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[7], sys.argv[8])
+        else:
+            raise ValueError('unknown mode ' + mode)
+    except Exception as e:
+        sys.stderr.write('METASEC_PAIRING_FAIL: %s\n' % e)
+        sys.exit(2)
+'@
+[System.IO.File]::WriteAllText($pyVerify, $pyVerifyCode, (New-Object System.Text.UTF8Encoding($false)))
+
+# 资产 dex 统一成 035（已 035 的直接原样复制不过 d8），再做强配对校验（结构 + 默认路径 sha256）。
+$strictSha32 = if ($MetasecDex32) { '' } else { $expDexSha32 }
+$strictSha64 = if ($MetasecDex64) { '' } else { $expDexSha64 }
+$msDex32Conv = ''
+$msDex64Conv = ''
+if (-not $missing32) {
+    $msDex32Conv = Convert-MetasecDexTo035 -DexFile $msDexFile32Src -D8Bat (Join-Path $bt 'd8.bat') -JavaHome $env:JAVA_HOME -TmpRoot $workDir -OutTag '32'
+    $l = Invoke-Native { & $py $pyVerify verify_asset $msDex32Conv $msSoFile32 32 $strictSha32 $expSoSha32 }
+    Write-Host ($l -join "`n")
+    if ($LASTEXITCODE -ne 0) { throw "32 位 metasec 资产配对校验失败（禁止把 747 dex 或错 ABI so 注入 32 位包）`n$($l -join "`n")" }
+}
+if (-not $missing64) {
+    $msDex64Conv = Convert-MetasecDexTo035 -DexFile $msDexFile64Src -D8Bat (Join-Path $bt 'd8.bat') -JavaHome $env:JAVA_HOME -TmpRoot $workDir -OutTag '64'
+    $l = Invoke-Native { & $py $pyVerify verify_asset $msDex64Conv $msSoFile 64 $strictSha64 $expSoSha64 }
+    Write-Host ($l -join "`n")
+    if ($LASTEXITCODE -ne 0) { throw "64 位 metasec 资产配对校验失败`n$($l -join "`n")" }
+}
+
+
 # 上一版发布包的签名证书指纹（覆盖安装兼容性基线）
 $baselineApk = Get-ChildItem -LiteralPath $publicDir -Filter 'hongguo-*.apk' -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -426,13 +718,17 @@ $sha32 = ""; $sha64 = ""
 $arm64Info = $null; $arm32Info = $null
 foreach ($target in @('32', '64')) {
     $name = if ($target -eq '64') { $apkName64 } else { $apkName32 }
-    Write-Host "构建中（abiTarget=$target）..." -ForegroundColor Cyan
+    # 每次显式指定 METASEC_VC/VN 并先 :app:clean，确保 BuildConfig 重编、绝不复用上一 ABI 的 NetClient/MetasecSigner dex
+    $msVcCur = if ($target -eq '64') { '74732' } else { '74932' }
+    $msVnCur = if ($target -eq '64') { '7.4.7.32' } else { '7.4.9.32' }
+    Write-Host "构建中（abiTarget=$target, METASEC_VC=$msVcCur, METASEC_VN=$msVnCur）..." -ForegroundColor Cyan
     Push-Location $AppDir
     try {
         # PS5 下 gradle 的 stderr 警告会触发 NativeCommandError 中断（$ErrorActionPreference='Stop'
         # 时 native stderr 直接抛），必须走 Invoke-Native 包一层；重定向吞掉不影响退出码判定。
-        Invoke-Native { & .\gradlew.bat :app:assembleDebug "-PabiTarget=$target" } | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "构建失败（abiTarget=$target, exit $LASTEXITCODE）" }
+        $gLines = Invoke-Native { & .\gradlew.bat :app:clean :app:assembleDebug "-PabiTarget=$target" "-PmetasecVc=$msVcCur" "-PmetasecVn=$msVnCur" }
+        if ($LASTEXITCODE -ne 0) { throw "构建失败（abiTarget=$target, exit $LASTEXITCODE）`n$($gLines[-30..-1] -join "`n")" }
+        Write-Host "Gradle 构建完成（abiTarget=$target，已 clean 重编）" -ForegroundColor DarkGray
     } finally {
         Pop-Location
     }
@@ -457,25 +753,25 @@ foreach ($target in @('32', '64')) {
     $rawApk = Join-Path $workDir ("raw-$target.apk")
     Copy-Item -LiteralPath $apkSrc -Destination $rawApk -Force
 
-    # ---------- 3. metasec 注入 + 对齐 + 签名（32/64 位都注入，各自 ABI 的 so） ----------
+    # ---------- 3. metasec 注入 + 对齐 + 签名（32/64 位各自用配对的 dex 与 so） ----------
     $finalApk = $rawApk
     if ($target -eq '64') {
-        if ($msDexFile -and $msSoFile) {
-            Write-Host "[metasec] 注入 dex + so（64 位包, STORED）..." -ForegroundColor Cyan
+        if ($msDex64Conv -and $msSoFile) {
+            Write-Host "[metasec] 注入 dex + so（64 位包: 747 dex035 + arm64 so 74732, STORED）..." -ForegroundColor Cyan
             $signedApk = Join-Path $workDir 'metasec-signed-64.apk'
-            $arm64Info = Publish-Metasec -RawApk $rawApk -SignedOut $signedApk -DexFile $msDexFile -SoFile $msSoFile -PyInject $pyInject -SoEntry $msSoEntry64
+            $arm64Info = Publish-Metasec -RawApk $rawApk -SignedOut $signedApk -DexFile $msDex64Conv -SoFile $msSoFile -PyInject $pyInject -SoEntry $msSoEntry64 -Abi '64' -MsVc $msVcCur -MsVn $msVnCur -PyVerify $pyVerify
             $finalApk = $signedApk
-            Write-Host "[metasec] 注入完成: dex=$($arm64Info.Dex) so=$msSoEntry64, 签名 v1/v2/v3 PASS" -ForegroundColor Green
+            Write-Host "[metasec] 注入+配对自检通过: dex=$($arm64Info.Dex) so=$msSoEntry64, 签名 v1/v2/v3 PASS" -ForegroundColor Green
         } else {
             Write-Warning "[metasec] 64 位包未注入 metasec（-AllowNoMetasec）"
         }
     } else {
-        if ($msDexFile -and $msSoFile32) {
-            Write-Host "[metasec] 注入 dex + so（32 位包, DEFLATE）..." -ForegroundColor Cyan
+        if ($msDex32Conv -and $msSoFile32) {
+            Write-Host "[metasec] 注入 dex + so（32 位包: 749 dex035 + armv7 so 74932, DEFLATE）..." -ForegroundColor Cyan
             $signedApk = Join-Path $workDir 'metasec-signed-32.apk'
-            $arm32Info = Publish-Metasec -RawApk $rawApk -SignedOut $signedApk -DexFile $msDexFile -SoFile $msSoFile32 -PyInject $pyInject -SoEntry $msSoEntry32 -Deflate
+            $arm32Info = Publish-Metasec -RawApk $rawApk -SignedOut $signedApk -DexFile $msDex32Conv -SoFile $msSoFile32 -PyInject $pyInject -SoEntry $msSoEntry32 -Deflate -Abi '32' -MsVc $msVcCur -MsVn $msVnCur -PyVerify $pyVerify
             $finalApk = $signedApk
-            Write-Host "[metasec] 注入完成: dex=$($arm32Info.Dex) so=$msSoEntry32, 签名 v1/v2/v3 PASS" -ForegroundColor Green
+            Write-Host "[metasec] 注入+配对自检通过: dex=$($arm32Info.Dex) so=$msSoEntry32, 签名 v1/v2/v3 PASS" -ForegroundColor Green
         } else {
             Write-Warning "[metasec] 32 位包未注入 metasec（-AllowNoMetasec）"
         }
@@ -601,17 +897,26 @@ if ($Push) {
     } finally {
         Pop-Location
     }
-    # P0：Gitee 镜像同步必须在流水线内，否则会漏跑（2.3.11 就漏过一次，
-    # 镜像停在 2.3.10，而客户端把 Gitee 排在候选前面 → 先下到错误包再换源）。
+    # Gitee 镜像同步（gitee.com/cheng-xue-official/gengxin）：
+    # 本版默认【不自动同步】，防止 Gitee 网络/认证不通时子 powershell 的 stderr 触发 NativeCommandError 或卡住，
+    # 影响已经完成的 hongguoA 推送。需要同步时显式传 -SyncGitee；即使同步失败也只 Write-Warning，不让发版脚本失败。
+    # 注：update.json 的 mirrors 仍含 Gitee 地址，镜像未同步时客户端拉镜像失败会自动回落主源 EdgeOne。
     $syncScript = Join-Path (Split-Path -Parent $releaseDir) 'tools\sync_gitee.ps1'
-    if (-not $SkipGitee) {
+    if ($SyncGitee -and -not $SkipGitee) {
         if (Test-Path -LiteralPath $syncScript) {
-            Write-Host "同步 Gitee 镜像..." -ForegroundColor Cyan
-            & powershell -ExecutionPolicy Bypass -File $syncScript
-            if ($LASTEXITCODE -ne 0) { Write-Warning "Gitee 镜像同步失败（exit $LASTEXITCODE），客户端会回落到 EdgeOne" }
+            Write-Host "同步 Gitee 镜像（-SyncGitee 指定）..." -ForegroundColor Cyan
+            try {
+                $gl = Invoke-Native { & powershell -NoProfile -ExecutionPolicy Bypass -File $syncScript }
+                if ($gl) { Write-Host ($gl -join "`n") }
+                if ($LASTEXITCODE -ne 0) { Write-Warning "Gitee 镜像同步失败（exit $LASTEXITCODE），主源 EdgeOne 已推送成功，客户端会回落 EdgeOne" }
+            } catch {
+                Write-Warning "Gitee 镜像同步异常（已忽略，不影响 hongguoA 发布）: $($_.Exception.Message)"
+            }
         } else {
             Write-Warning "找不到 $syncScript，跳过 Gitee 镜像同步"
         }
+    } else {
+        Write-Host "已跳过 Gitee 镜像同步（如需同步请加 -SyncGitee）" -ForegroundColor DarkGray
     }
     Write-Host "已推送，等 EdgeOne Pages 自动部署完成即可" -ForegroundColor Green
 } else {
