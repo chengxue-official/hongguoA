@@ -33,14 +33,8 @@ const RETAIN_DAYS = 30;
 const MIN_INTERVAL_SECONDS = 6 * 3600;
 /** 单次最多处理的「无索引孤儿」条数（正常应为 0，只为兼容历史数据） */
 const MAX_ORPHANS = 200;
-/** 手动清理 key：与 api/diag/recent.js 共用环境变量 DIAG_KEYS（逗号分隔），未配置时禁止手动清理 */
-function validKeys(env) {
-  const raw = env && env.DIAG_KEYS ? String(env.DIAG_KEYS) : '';
-  return raw
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
+/** 手动清理密钥（与 api/diag/recent.js 同一把，仅用于运维） */
+const DIAG_KEY = 'hgdiag_k7Qm2Xv9Rt4Z';
 
 function blobStore() {
   try {
@@ -194,22 +188,18 @@ async function purge(store, beforeDay = '') {
   return { ...stats, cutoffDay, retainDays: RETAIN_DAYS };
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request }) {
   const store = blobStore();
   if (!store) {
     return json({ code: 500, msg: 'Blob getStore 初始化失败' }, 500);
   }
-  // 手动清理：POST /api/cron/cleanup?before=20261026&key=<DIAG_KEYS 中的任意一把>
+  // 手动清理：POST /api/cron/cleanup?before=20261026&key=<DIAG_KEY>
   // 只删「before 那天之前」的日志，不占用定时任务的 6 小时限频窗口。
   const url = new URL(request.url);
   const before = (url.searchParams.get('before') || '').trim();
   const manual = /^\d{8}$/.test(before);
   if (manual) {
-    const keys = validKeys(env);
-    if (!keys.length) {
-      return json({ code: 503, msg: 'DIAG_KEYS 未配置，手动清理已关闭' }, 503);
-    }
-    if (!keys.includes((url.searchParams.get('key') || '').trim())) {
+    if (url.searchParams.get('key') !== DIAG_KEY) {
       return json({ code: 403, msg: 'forbidden' }, 403);
     }
   } else if (!(await shouldRun(store))) {

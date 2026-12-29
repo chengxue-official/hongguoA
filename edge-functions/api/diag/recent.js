@@ -2,8 +2,8 @@
  * 临时诊断接口（只读）：列出最近上传的日志元数据，供团队排查。
  * 路由：GET /api/diag/recent?key=<DIAG_KEY>&days=3&limit=60
  *
- * 多 key：只从环境变量 DIAG_KEYS（逗号分隔）读取；未配置时接口关闭（503）。
- * 代码里不再保留任何内置 key，泄露的旧 key 轮换后即失效。
+ * 多 key：环境变量 DIAG_KEYS（逗号分隔）优先；未配置时用下面的内置表。
+ * 每人一把 key，谁泄露单独删掉那一项即可，不影响其他人。
  */
 
 import { getStore } from '@edgeone/pages-blob';
@@ -11,6 +11,17 @@ import { getStore } from '@edgeone/pages-blob';
 const BLOB_STORE = 'hougtime';
 const LOG_PREFIX = 'log_';
 const IDX_PREFIX = 'idx_';
+
+/** 内置 team key（环境变量 DIAG_KEYS 存在时以环境变量为准） */
+const BUILTIN_KEYS = [
+  // 老的公共 key（兼容旧链接，可随时删除）
+  'hgdiag_k7Qm2Xv9Rt4Z',
+  // —— 团队个人 key：谁泄露就删哪一行，不影响其他人 ——
+  'hgdiag_8d74a8a8671a', // chengxue
+  'hgdiag_0f83118946b3', // member1
+  'hgdiag_a97a500826bb', // member2
+  'hgdiag_7f3f14865a28', // member3
+];
 
 const MAX_DAYS = 7;
 const MAX_LIMIT = 200;
@@ -29,10 +40,10 @@ function json(obj, status = 200) {
 
 function validKeys(env) {
   const fromEnv = env && env.DIAG_KEYS ? String(env.DIAG_KEYS) : '';
-  return fromEnv
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const list = fromEnv
+    ? fromEnv.split(',').map((s) => s.trim()).filter(Boolean)
+    : BUILTIN_KEYS;
+  return list;
 }
 
 /** 东八区 yyyymmdd，offsetDays 为往前推的天数。 */
@@ -43,12 +54,8 @@ function dayKey(offsetDays) {
 
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
-  const keys = validKeys(env);
-  if (!keys.length) {
-    return json({ code: 503, msg: 'DIAG_KEYS 未配置，诊断接口已关闭' }, 503);
-  }
   const key = url.searchParams.get('key') || '';
-  if (!keys.includes(key)) {
+  if (!validKeys(env).includes(key)) {
     return json({ code: 403, msg: 'forbidden' }, 403);
   }
   const days = Math.min(MAX_DAYS, Math.max(1, parseInt(url.searchParams.get('days') || '3', 10) || 3));
