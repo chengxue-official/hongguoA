@@ -1,13 +1,13 @@
 {
-    "versionCode": 217,
-    "versionName": "2.1.6.1",
-    "apk": "hongguo-2.1.6.1.apk",
-    "notes": "修复部分设备播放加载失败、取流为空的问题；补回 v5 取流 device_level=1 完整 HEVC 档位梯子修复低端机音画错位；统一32位与64位签名版本参数",
-    "sha256": "625e7aa499b6120abff970ada9a3ac5a69d3a483c229f3b13c1ec577c5a9eba4",
-    "apk64": "hongguo-2.1.6.1-arm64.apk",
-    "sha256_64": "f7e2109e099d2df4a61d12df603a7bd560eef4f922260ef5a6c16ad22f4b53db",
-    "mirrors": [
-        "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
-    ],
-    "logApi": "https://www.hongguo.kdns.fr/api/log"
+    "versionCode":  218,
+    "versionName":  "2.1.6.2",
+    "apk":  "hongguo-2.1.6.2.apk",
+    "notes":  "修复部分设备更新后打开即闪退：32 位机型的取流签名段会原生崩溃，本版加入崩溃哨兵，本机自动停用该签名段并回退内置签名链路，同时自动上报诊断日志便于继续定位",
+    "sha256":  "697334867911c90add982fa0afa30153df306befdaa34ae046566477bd56487e",
+    "apk64":  "hongguo-2.1.6.2-arm64.apk",
+    "sha256_64":  "f4728ba3b949a4c7cfc4642d0cf4d95a0c89c402f5170c4ff0f20303c2f382a7",
+    "mirrors":  [
+                    "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
+                ],
+    "logApi":  "https://www.hongguo.kdns.fr/api/log"
 }
