@@ -1,11 +1,11 @@
 {
-    "versionCode":  219,
-    "versionName":  "2.1.6.3",
-    "apk":  "hongguo-2.1.6.3.apk",
-    "notes":  "修复 32 位机型（armeabi-v7a）取流即闪退：把官方签名器 metasec 关进独立进程，崩了也不再带走 App；连续异常会自动回落到内置签名链。",
-    "sha256":  "50d8ce229624436b3b955abe37f8b72954320557851e6a94431b31f17bf75b44",
-    "apk64":  "hongguo-2.1.6.3-arm64.apk",
-    "sha256_64":  "3fae34690ee6471a0d3b97752cbb8e84de51e08294488f00650ba754c8ad6acf",
+    "versionCode":  220,
+    "versionName":  "2.1.6.4",
+    "apk":  "hongguo-2.1.6.4.apk",
+    "notes":  "修复全新安装后首次播放提示「HG App 接口未返回有效数据」：隔离签名进程拿不到主进程注册的身份，签名头与 URL 的 did 不一致（2.1.6.4）",
+    "sha256":  "31586d144e69e77c16f53797848984debf9d0977a0bec0761ddc97c399f707bb",
+    "apk64":  "hongguo-2.1.6.4-arm64.apk",
+    "sha256_64":  "6484af861d4b72cbce2134497bf27fc904305e594b8a029cf4d1cb960af18989",
     "mirrors":  [
                     "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
                 ],
