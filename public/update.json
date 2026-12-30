@@ -1,11 +1,11 @@
 {
-    "versionCode":  222,
-    "versionName":  "2.1.7.1",
-    "apk":  "hongguo-2.1.7.1.apk",
-    "notes":  "32 位设备黑屏/不能播放已修复：补齐签名组件、取消 32 位拦截、升级后自动恢复被停用的签名状态；详情页新增「立即播放」按钮并修正遥控焦点；取流失败先兜底再换线路，重试有上限不再空转；多源检查不再误报「已是最新」；上传日志内容更完整。若仍失败，请用 设置-上传日志反馈。",
-    "sha256":  "353a28a1f5a6c648a1e17fd0d80810dfa568284bd2983e5202cf3ace7e49e534",
-    "apk64":  "hongguo-2.1.7.1-arm64.apk",
-    "sha256_64":  "848d3137e21856bb5600461d68faac2fa2f6f12e57da800d8f87a9ac659d68ef",
+    "versionCode":  223,
+    "versionName":  "2.1.7.2",
+    "apk":  "hongguo-2.1.7.2.apk",
+    "notes":  "修复部分32位设备偶发签名超时后被永久停用导致无法播放的问题：签名失败改为限时退避并自动恢复，签名组件关键配置只在缺失或为空时补齐、不再覆盖真机配置，上传日志保留最新排障现场。",
+    "sha256":  "6ebfe50065012213b7e0e1a2ecb32bc553f79c32ea1115039ae6ed4798e310cd",
+    "apk64":  "hongguo-2.1.7.2-arm64.apk",
+    "sha256_64":  "81b4fefddcb381f7603a0aa0eaa5eabdb5984b3e51a7fdb9fd734d2190f4b791",
     "mirrors":  [
                     "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
                 ],
