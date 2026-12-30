@@ -1,11 +1,11 @@
 {
-    "versionCode":  220,
-    "versionName":  "2.1.6.4",
-    "apk":  "hongguo-2.1.6.4.apk",
-    "notes":  "修复全新安装后首次播放提示「HG App 接口未返回有效数据」：隔离签名进程拿不到主进程注册的身份，签名头与 URL 的 did 不一致（2.1.6.4）",
-    "sha256":  "31586d144e69e77c16f53797848984debf9d0977a0bec0761ddc97c399f707bb",
-    "apk64":  "hongguo-2.1.6.4-arm64.apk",
-    "sha256_64":  "6484af861d4b72cbce2134497bf27fc904305e594b8a029cf4d1cb960af18989",
+    "versionCode":  222,
+    "versionName":  "2.1.7.1",
+    "apk":  "hongguo-2.1.7.1.apk",
+    "notes":  "32 位设备黑屏/不能播放已修复：补齐签名组件、取消 32 位拦截、升级后自动恢复被停用的签名状态；详情页新增「立即播放」按钮并修正遥控焦点；取流失败先兜底再换线路，重试有上限不再空转；多源检查不再误报「已是最新」；上传日志内容更完整。若仍失败，请用 设置-上传日志反馈。",
+    "sha256":  "353a28a1f5a6c648a1e17fd0d80810dfa568284bd2983e5202cf3ace7e49e534",
+    "apk64":  "hongguo-2.1.7.1-arm64.apk",
+    "sha256_64":  "848d3137e21856bb5600461d68faac2fa2f6f12e57da800d8f87a9ac659d68ef",
     "mirrors":  [
                     "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
                 ],
