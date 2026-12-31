@@ -1,11 +1,11 @@
 {
-    "versionCode":  223,
-    "versionName":  "2.1.7.2",
-    "apk":  "hongguo-2.1.7.2.apk",
+    "versionCode":  224,
+    "versionName":  "2.1.7.3",
+    "apk":  "hongguo-2.1.7.3.apk",
     "notes":  "修复部分32位设备偶发签名超时后被永久停用导致无法播放的问题：签名失败改为限时退避并自动恢复，签名组件关键配置只在缺失或为空时补齐、不再覆盖真机配置，上传日志保留最新排障现场。",
-    "sha256":  "6ebfe50065012213b7e0e1a2ecb32bc553f79c32ea1115039ae6ed4798e310cd",
-    "apk64":  "hongguo-2.1.7.2-arm64.apk",
-    "sha256_64":  "81b4fefddcb381f7603a0aa0eaa5eabdb5984b3e51a7fdb9fd734d2190f4b791",
+    "sha256":  "c51aa1c792e17354d27d36b3a7f7d1370bdf6c216df820b5e3169736f42e6e34",
+    "apk64":  "hongguo-2.1.7.3-arm64.apk",
+    "sha256_64":  "1db945341113a4d362e98fe8b70b6e1d144233f02b6fa2a261368d23c8f1a449",
     "mirrors":  [
                     "https://gitee.com/cheng-xue-official/gengxin/raw/master/update.json"
                 ],
